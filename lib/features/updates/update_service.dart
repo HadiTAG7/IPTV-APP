@@ -188,7 +188,8 @@ class UpdateService {
     CancelToken? cancelToken,
     void Function(int receivedBytes, int totalBytes)? onProgress,
   }) async {
-    if (!isSafeAssetFilename(asset.name) || !asset.name.endsWith('.apk')) {
+    if (!isSafeAssetFilename(asset.name) ||
+        !(asset.name.endsWith('.apk') || asset.name.endsWith('.zip'))) {
       throw const UpdateException(
         UpdateFailureKind.noCompatibleAsset,
         'Invalid APK asset filename.',

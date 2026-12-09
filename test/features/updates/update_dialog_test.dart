@@ -192,4 +192,44 @@ void main() {
       await h.dispose(tester);
     },
   );
+
+  testWidgets('Windows Settings: offers download and install when the app '
+      'folder is writable', (tester) async {
+    final installer = FakeUpdateInstaller();
+    final service = _FakeWidgetUpdateService(
+      release: sampleRelease(),
+      checksums: const {kUniversalApkName: sampleDigest},
+    );
+    addTearDown(service.dispose);
+
+    final h = await pumpSettingsApp(
+      tester,
+      tv: true,
+      platform: TargetPlatform.windows,
+      caps: const DeviceCaps.desktop(),
+      overrides: [
+        updateServiceProvider.overrideWithValue(service),
+        updateInstallerProvider.overrideWithValue(installer),
+        installedAppVersionProvider.overrideWithValue(
+          () async => AppVersion.tryParse('0.1.0', buildNumber: '12'),
+        ),
+      ],
+    );
+
+    await openSettingsTv(tester);
+    await moveTo(tester, const ValueKey('settings-updates'));
+    await press(tester, LogicalKeyboardKey.select);
+
+    expect(find.byKey(const ValueKey('update-dialog')), findsOneWidget);
+    expect(find.byKey(const ValueKey('update-download')), findsOneWidget);
+    expect(find.text('Download and install'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('update-windows-restart-note')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('update-windows-notice')), findsNothing);
+    expect(installer.installPaths, isEmpty);
+
+    await h.dispose(tester);
+  });
 }

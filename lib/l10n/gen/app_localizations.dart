@@ -3635,7 +3635,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateWindowsNotice.
   ///
   /// In en, this message translates to:
-  /// **'In-app installation is available on Android only. On Windows, download the latest release zip from the official GitHub Releases page, close the app, and extract it into the same folder.'**
+  /// **'Installing here isn\'t possible because the app\'s folder can\'t be changed (for example under Program Files). Download the latest zip from the official GitHub Releases page, close the app, and extract it into the same folder.'**
   String get updateWindowsNotice;
 
   /// No description provided for @updateOfficialReleasesLabel.
@@ -4039,6 +4039,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t search for channels.'**
   String get fixturesChannelsFailed;
+
+  /// No description provided for @castTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cast to TV'**
+  String get castTitle;
+
+  /// No description provided for @castSearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for TVs on this Wi-Fi…'**
+  String get castSearching;
+
+  /// No description provided for @castNoDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'No TV found. Make sure the TV is on and connected to the same Wi-Fi as this device.'**
+  String get castNoDevices;
+
+  /// No description provided for @castSearchAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Search again'**
+  String get castSearchAgain;
+
+  /// No description provided for @castKindChromecast.
+  ///
+  /// In en, this message translates to:
+  /// **'Chromecast / Google TV'**
+  String get castKindChromecast;
+
+  /// No description provided for @castKindDlna.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart TV (DLNA)'**
+  String get castKindDlna;
+
+  /// No description provided for @castNowOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Now casting to {name}'**
+  String castNowOn(String name);
+
+  /// No description provided for @castNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the stream to start, then cast it.'**
+  String get castNothing;
+
+  /// No description provided for @castConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to {name}…'**
+  String castConnecting(String name);
+
+  /// No description provided for @castLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading on the TV…'**
+  String get castLoading;
+
+  /// No description provided for @castPlayingOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing on {name}'**
+  String castPlayingOn(String name);
+
+  /// No description provided for @castPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get castPaused;
+
+  /// No description provided for @castIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'The TV stopped playing'**
+  String get castIdle;
+
+  /// No description provided for @castFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The TV couldn\'t play this stream.'**
+  String get castFailed;
+
+  /// No description provided for @castFailedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Some TVs can\'t play some IPTV streams, and the TV must reach your provider directly. Try again, try another TV, or play it here.'**
+  String get castFailedHint;
+
+  /// No description provided for @castRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get castRetry;
+
+  /// No description provided for @castPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get castPause;
+
+  /// No description provided for @castResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get castResume;
+
+  /// No description provided for @castVolumeDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume down'**
+  String get castVolumeDown;
+
+  /// No description provided for @castVolumeUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume up'**
+  String get castVolumeUp;
+
+  /// No description provided for @castStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop casting'**
+  String get castStop;
+
+  /// No description provided for @castPlayHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Play on this device'**
+  String get castPlayHere;
+
+  /// No description provided for @castLeaveNote.
+  ///
+  /// In en, this message translates to:
+  /// **'You can leave this page: the TV keeps playing. Your phone becomes the remote.'**
+  String get castLeaveNote;
+
+  /// No description provided for @castEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is casting.'**
+  String get castEnded;
+
+  /// No description provided for @updateReadyBodyWindows.
+  ///
+  /// In en, this message translates to:
+  /// **'The official package checksum matched. Press Install and restart: the app closes, updates itself and opens again in a few seconds. Your sources, lists, favorites and watch progress stay untouched.'**
+  String get updateReadyBodyWindows;
+
+  /// No description provided for @updateDownloadInstallAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Download and install'**
+  String get updateDownloadInstallAction;
+
+  /// No description provided for @updateInstallRestartAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Install and restart'**
+  String get updateInstallRestartAction;
+
+  /// No description provided for @updateOpenDownloadPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open download page'**
+  String get updateOpenDownloadPage;
+
+  /// No description provided for @updateWindowsRestartNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The app downloads the update, checks it, then closes and reopens on the new version.'**
+  String get updateWindowsRestartNote;
 }
 
 class _AppLocalizationsDelegate

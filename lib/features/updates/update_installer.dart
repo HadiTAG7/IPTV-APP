@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/log/ring_log.dart';
+import 'update_validation.dart';
+import 'windows_updater.dart';
 
 /// Outcome of asking the native platform installer to open a verified APK.
 enum InstallLaunchStatus {
@@ -51,8 +55,13 @@ abstract interface class UpdateInstaller {
   Future<bool> openInstallPermissionSettings();
 
   /// Hands a verified APK inside `<cacheDir>/updates/` to the Android system
-  /// package installer. The user always confirms in the system prompt.
+  /// package installer (the user always confirms in the system prompt); on
+  /// Windows, installs the verified zip and restarts the app.
   Future<InstallLaunchResult> installApk(String filePath);
+
+  /// Opens an official release page or file in the browser (the manual
+  /// way when installing here is not possible).
+  Future<bool> openReleasePage(Uri url);
 }
 
 /// Native [MethodChannel] implementation backed by Android `MainActivity`.
@@ -64,8 +73,10 @@ class PlatformUpdateInstaller implements UpdateInstaller {
     this.platform,
     this.methodChannel = channel,
     this.web = kIsWeb,
+    WindowsUpdateApplier? windows,
     RingLog? log,
-  }) : _log = log ?? RingLog.instance;
+  }) : _log = log ?? RingLog.instance,
+       _windowsApplier = windows;
 
   static const channel = MethodChannel('app/update');
 
@@ -73,12 +84,44 @@ class PlatformUpdateInstaller implements UpdateInstaller {
   final MethodChannel methodChannel;
   final bool web;
   final RingLog _log;
+  WindowsUpdateApplier? _windowsApplier;
 
   bool get _isAndroid =>
       !web && (platform ?? defaultTargetPlatform) == TargetPlatform.android;
 
+  bool get _isWindows =>
+      !web && (platform ?? defaultTargetPlatform) == TargetPlatform.windows;
+
+  WindowsUpdateApplier get _windows =>
+      _windowsApplier ??= WindowsUpdateApplier(log: _log);
+
+  @override
+  Future<bool> openReleasePage(Uri url) async {
+    if (!isTrustedReleasePageUri(url)) return false;
+    if (_isWindows) {
+      try {
+        await Process.start('explorer.exe', [url.toString()]);
+        return true;
+      } on Object {
+        return false;
+      }
+    }
+    if (!_isAndroid) return false;
+    try {
+      return (await methodChannel.invokeMethod<bool>('openReleasePage', {
+            'url': url.toString(),
+          })) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   @override
   Future<bool> isSupported() async {
+    if (_isWindows) return _windows.isSupported();
     if (!_isAndroid) return false;
     try {
       return (await methodChannel.invokeMethod<bool>('isSupported')) ?? false;
@@ -92,6 +135,7 @@ class PlatformUpdateInstaller implements UpdateInstaller {
 
   @override
   Future<bool> canRequestPackageInstalls() async {
+    if (_isWindows) return true;
     if (!_isAndroid) return false;
     try {
       return (await methodChannel.invokeMethod<bool>(
@@ -126,6 +170,7 @@ class PlatformUpdateInstaller implements UpdateInstaller {
 
   @override
   Future<InstallLaunchResult> installApk(String filePath) async {
+    if (_isWindows) return _windows.apply(filePath);
     if (!_isAndroid) {
       return const InstallLaunchResult(InstallLaunchStatus.unsupported);
     }

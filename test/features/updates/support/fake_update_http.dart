@@ -194,6 +194,14 @@ class FakeUpdateInstaller implements UpdateInstaller {
     installPaths.add(filePath);
     return nextInstallResult;
   }
+
+  final openedPages = <Uri>[];
+
+  @override
+  Future<bool> openReleasePage(Uri url) async {
+    openedPages.add(url);
+    return true;
+  }
 }
 
 /// Builds a fake release JSON map matching GitHub's `/releases/latest` schema.

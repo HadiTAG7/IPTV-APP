@@ -375,11 +375,84 @@ void main() {
       expect(installer.installPaths, isEmpty);
     });
 
+    test('Windows downloads and verifies the zip, then installs on '
+        'confirmation', () async {
+      final zipBytes = List<int>.generate(2048, (i) => i % 251);
+      final digest = sha256.convert(zipBytes).toString();
+      final sums = '$digest  $kWindowsZipName\n';
+      const zipUrl =
+          'https://github.com/HadiTAG7/IPTV-APP/releases/download/v0.3.0/$kWindowsZipName';
+      const sumsUrl =
+          'https://github.com/HadiTAG7/IPTV-APP/releases/download/v0.3.0/$kChecksumAssetName';
+      final adapter = FakeUpdateHttpAdapter({
+        kLatestReleaseApiUrl: FakeUpdateReply.json(
+          fakeGitHubReleaseJson(tagName: 'v0.3.0', checksumText: sums),
+        ),
+        sumsUrl: FakeUpdateReply.text(sums),
+        zipUrl: FakeUpdateReply(body: zipBytes, chunkSize: 300),
+      });
+      final installer = FakeUpdateInstaller();
+      final container = makeContainer(
+        adapter: adapter,
+        installer: installer,
+        installed: AppVersion.tryParse('0.2.0', buildNumber: '30'),
+        platform: TargetPlatform.windows,
+        caps: const DeviceCaps.desktop(),
+      );
+      final controller = container.read(updateControllerProvider.notifier);
+
+      await controller.checkForUpdates();
+      var state = container.read(updateControllerProvider);
+      expect(state.phase, UpdatePhase.available);
+      expect(state.canSelfUpdate, isTrue);
+      expect(state.selectedAsset?.name, kWindowsZipName);
+
+      await controller.downloadUpdate();
+      state = container.read(updateControllerProvider);
+      expect(state.phase, UpdatePhase.readyToInstall);
+      expect(state.verifiedSha256, digest);
+      expect(state.apkPath, endsWith(kWindowsZipName));
+      expect(installer.installPaths, isEmpty, reason: 'waits for the user');
+
+      await controller.confirmAndInstall();
+      expect(installer.installPaths, [state.apkPath]);
+    });
+
+    test('Windows refuses a zip whose checksum does not match', () async {
+      final zipBytes = List<int>.filled(2048, 7);
+      final sums = '${'0' * 64}  $kWindowsZipName\n';
+      const zipUrl =
+          'https://github.com/HadiTAG7/IPTV-APP/releases/download/v0.3.0/$kWindowsZipName';
+      const sumsUrl =
+          'https://github.com/HadiTAG7/IPTV-APP/releases/download/v0.3.0/$kChecksumAssetName';
+      final adapter = FakeUpdateHttpAdapter({
+        kLatestReleaseApiUrl: FakeUpdateReply.json(
+          fakeGitHubReleaseJson(tagName: 'v0.3.0', checksumText: sums),
+        ),
+        sumsUrl: FakeUpdateReply.text(sums),
+        zipUrl: FakeUpdateReply(body: zipBytes),
+      });
+      final installer = FakeUpdateInstaller();
+      final container = makeContainer(
+        adapter: adapter,
+        installer: installer,
+        installed: AppVersion.tryParse('0.2.0', buildNumber: '30'),
+        platform: TargetPlatform.windows,
+        caps: const DeviceCaps.desktop(),
+      );
+      final controller = container.read(updateControllerProvider.notifier);
+      await controller.checkForUpdates();
+      await controller.downloadUpdate();
+      final state = container.read(updateControllerProvider);
+      expect(state.phase, UpdatePhase.failed);
+      expect(state.failureKind, UpdateFailureKind.checksumMismatch);
+      expect(installer.installPaths, isEmpty);
+    });
+
     test(
       'PlatformUpdateInstaller gracefully reports unsupported outside Android',
       () async {
         for (final platform in [
-          TargetPlatform.windows,
           TargetPlatform.linux,
           TargetPlatform.macOS,
           TargetPlatform.iOS,

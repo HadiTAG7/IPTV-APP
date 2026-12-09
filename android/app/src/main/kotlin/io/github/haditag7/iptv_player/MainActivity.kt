@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.media.MediaCodecList
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -33,7 +34,25 @@ class MainActivity : FlutterActivity() {
 
     private var pipChannel: MethodChannel? = null
     private var updateChannel: MethodChannel? = null
+    private var castChannel: MethodChannel? = null
+    private var multicastLock: WifiManager.MulticastLock? = null
     private var pipEligible = false
+
+    /** Wi-Fi drops multicast (mDNS/SSDP) unless a lock is held: TV search needs it. */
+    private fun acquireMulticast() = safe(Unit) {
+        if (multicastLock?.isHeld == true) return@safe
+        val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            ?: return@safe
+        multicastLock = wifi.createMulticastLock("iptv-cast").also {
+            it.setReferenceCounted(false)
+            it.acquire()
+        }
+    }
+
+    private fun releaseMulticast() = safe(Unit) {
+        multicastLock?.takeIf { it.isHeld }?.release()
+        multicastLock = null
+    }
 
     private fun supportsPip(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -75,6 +94,9 @@ class MainActivity : FlutterActivity() {
         pipChannel = null
         updateChannel?.setMethodCallHandler(null)
         updateChannel = null
+        castChannel?.setMethodCallHandler(null)
+        castChannel = null
+        releaseMulticast()
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -104,12 +126,31 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        castChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app/cast").also {
+            it.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "acquireMulticast" -> {
+                        acquireMulticast()
+                        result.success(null)
+                    }
+                    "releaseMulticast" -> {
+                        releaseMulticast()
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
         updateChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, UPDATE_CHANNEL).also {
             it.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "isSupported" -> result.success(true)
                     "canRequestPackageInstalls" -> result.success(canInstallUnknownApps())
                     "openInstallPermissionSettings" -> result.success(openUnknownAppSourcesSettings())
+                    "openReleasePage" -> {
+                        val url = (call.arguments as? Map<*, *>)?.get("url") as? String
+                        result.success(url != null && openReleasePage(url))
+                    }
                     "installApk" -> {
                         val path = (call.arguments as? Map<*, *>)?.get("path") as? String
                         if (path.isNullOrBlank()) {
@@ -147,6 +188,18 @@ class MainActivity : FlutterActivity() {
                 true
             }
         }
+
+    /** Opens an official GitHub release link in the browser (nothing else). */
+    private fun openReleasePage(url: String): Boolean = safe(false) {
+        val uri = Uri.parse(url)
+        if (uri.scheme != "https" || uri.host != "github.com" ||
+            !(uri.path ?: "").startsWith("/HadiTAG7/IPTV-APP/releases")
+        ) {
+            return@safe false
+        }
+        startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    }
 
     private fun openUnknownAppSourcesSettings(): Boolean {
         if (isFinishing || isDestroyed) return false

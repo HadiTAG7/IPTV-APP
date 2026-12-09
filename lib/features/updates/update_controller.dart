@@ -121,15 +121,21 @@ class UpdateController extends Notifier<UpdateState> {
         return;
       }
 
-      // Windows and other non-Android platforms display release info only and
-      // never promise or attempt self-update.
+      // Windows installs the verified zip and restarts; other platforms
+      // show the release only.
       final windowsAsset = selectWindowsAsset(release.assets);
+      final checksums = selectChecksumAsset(release.assets);
+      final windowsSupported =
+          platform == TargetPlatform.windows && await installer.isSupported();
+      if (!ref.mounted || opId != _operationId) return;
       state = UpdateState(
         phase: UpdatePhase.available,
         installedVersion: installed,
         release: release,
         selectedAsset: windowsAsset,
-        canSelfUpdate: false,
+        checksumAsset: checksums,
+        canSelfUpdate:
+            windowsSupported && windowsAsset != null && checksums != null,
       );
     } on DioException catch (e) {
       if (!ref.mounted || opId != _operationId) return;
@@ -191,7 +197,10 @@ class UpdateController extends Notifier<UpdateState> {
     final service = ref.read(updateServiceProvider);
     final log = ref.read(ringLogProvider);
 
-    if (platform != TargetPlatform.android || !await installer.isSupported()) {
+    final selfUpdating =
+        platform == TargetPlatform.android ||
+        platform == TargetPlatform.windows;
+    if (!selfUpdating || !await installer.isSupported()) {
       state = UpdateState(
         phase: UpdatePhase.failed,
         installedVersion: current.installedVersion,
@@ -205,7 +214,8 @@ class UpdateController extends Notifier<UpdateState> {
     }
 
     final apk = current.selectedAsset;
-    if (apk == null || !apk.name.endsWith('.apk')) {
+    final packageSuffix = platform == TargetPlatform.windows ? '.zip' : '.apk';
+    if (apk == null || !apk.name.endsWith(packageSuffix)) {
       state = UpdateState(
         phase: UpdatePhase.failed,
         installedVersion: current.installedVersion,
@@ -392,7 +402,8 @@ class UpdateController extends Notifier<UpdateState> {
     final log = ref.read(ringLogProvider);
     final opId = ++_operationId;
 
-    if (platform != TargetPlatform.android) {
+    if (platform != TargetPlatform.android &&
+        platform != TargetPlatform.windows) {
       state = UpdateState(
         phase: UpdatePhase.failed,
         installedVersion: current.installedVersion,
@@ -525,6 +536,14 @@ class UpdateController extends Notifier<UpdateState> {
       permissionSettingsOpened: opened,
       permissionSettingsUnavailable: !opened,
     );
+  }
+
+  /// Opens the release in the browser (when installing here is not
+  /// possible).
+  Future<bool> openReleasePage() {
+    final release = state.release;
+    final page = release?.htmlUrl ?? Uri.parse(kLatestReleaseWebUrl);
+    return ref.read(updateInstallerProvider).openReleasePage(page);
   }
 
   /// Re-checks Android's install-unknown-apps permission when the app resumes

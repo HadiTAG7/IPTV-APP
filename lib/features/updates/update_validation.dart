@@ -54,6 +54,15 @@ bool isTrustedReleaseAssetUri(Uri uri) {
   return uri.path.length > prefix.length;
 }
 
+/// Whether [uri] is an official release page or file of this app (opened
+/// in the browser when installing in the app is not possible).
+bool isTrustedReleasePageUri(Uri uri) {
+  if (!_isStrictHttpsBase(uri)) return false;
+  if (uri.host.toLowerCase() != 'github.com') return false;
+  if (_hasPathTraversal(uri)) return false;
+  return uri.path.startsWith('/$kUpdateRepoOwner/$kUpdateRepoName/releases');
+}
+
 /// Whether [uri] is a trusted HTTPS redirect target during release checks or
 /// asset downloads.
 bool isTrustedRedirectUri(Uri uri) {

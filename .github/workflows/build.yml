@@ -341,6 +341,31 @@ jobs:
           sha256sum -- *.apk *.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - uses: actions/checkout@v7
+        with:
+          path: src
+          sparse-checkout: RELEASE_NOTES.md
+          sparse-checkout-cone-mode: false
+
+      - name: Release notes
+        # The app shows the marked section in its language (<!-- ar --> / <!-- en -->).
+        run: |
+          {
+            if [ -f src/RELEASE_NOTES.md ]; then cat src/RELEASE_NOTES.md; echo; fi
+            cat <<'NOTES'
+            **أي ملف أنزّل؟** إذا ما أنت متأكد نزّل `iptv-player-universal.apk`. أجهزة Fire TV Stick والبوكسات الرخيصة: `armeabi-v7a`. الجوالات الحديثة و Shield و Google TV: `arm64-v8a`. الكمبيوتر: `iptv-player-windows-x64.zip`. طريقة التثبيت: https://github.com/${{ github.repository }}/blob/${{ github.sha }}/docs/INSTALL_AR.md
+
+            **Which file?** Not sure: `iptv-player-universal.apk`. Fire TV Stick and cheap boxes: `armeabi-v7a`. Modern phones, Shield, Google TV: `arm64-v8a`. PC: `iptv-player-windows-x64.zip`.
+
+            `iptv-player-universal-compat.apk` (إن وُجد / if present): فقط للبوكسات اللي تظهر فيها الصورة مشوّهة أو ترمش مع النسخة العادية. Only for boxes whose picture glitches or flickers with the normal APK.
+
+            TV download link: `https://github.com/${{ github.repository }}/releases/latest/download/iptv-player-universal.apk`
+
+            The app is a player only and ships no channels or playlists. / التطبيق مشغّل فقط وما فيه أي قنوات أو قوائم.
+          NOTES
+          } > release-body.md
+          cat release-body.md
+
       - name: Optional release files
         id: optional
         run: |
@@ -363,13 +388,4 @@ jobs:
           fail_on_unmatched_files: true
           prerelease: ${{ startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-') || contains(inputs.release_version, '-') }}
           generate_release_notes: true
-          body: |
-            **أي ملف أنزّل؟** إذا ما أنت متأكد نزّل `iptv-player-universal.apk`. أجهزة Fire TV Stick والبوكسات الرخيصة: `armeabi-v7a`. الجوالات الحديثة و Shield و Google TV: `arm64-v8a`. الكمبيوتر: `iptv-player-windows-x64.zip`. طريقة التثبيت: https://github.com/${{ github.repository }}/blob/${{ github.sha }}/docs/INSTALL_AR.md
-
-            **Which file?** Not sure: `iptv-player-universal.apk`. Fire TV Stick and cheap boxes: `armeabi-v7a`. Modern phones, Shield, Google TV: `arm64-v8a`. PC: `iptv-player-windows-x64.zip`.
-
-            `iptv-player-universal-compat.apk` (إن وُجد / if present): فقط للبوكسات اللي تظهر فيها الصورة مشوّهة أو ترمش مع النسخة العادية. Only for boxes whose picture glitches or flickers with the normal APK.
-
-            TV download link: `https://github.com/${{ github.repository }}/releases/latest/download/iptv-player-universal.apk`
-
-            The app is a player only and ships no channels or playlists. / التطبيق مشغّل فقط وما فيه أي قنوات أو قوائم.
+          body_path: release-body.md

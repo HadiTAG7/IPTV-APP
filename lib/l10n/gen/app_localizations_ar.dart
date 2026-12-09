@@ -2201,7 +2201,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get updateWindowsNotice =>
-      'التثبيت المباشر داخل التطبيق متاح على Android فقط. على Windows، نزّل أحدث ملف مضغوط من صفحة إصدارات GitHub الرسمية، وأغلق التطبيق، ثم فكّ ضغطه في المجلد نفسه.';
+      'التثبيت من هنا غير ممكن لأن مجلد التطبيق لا يقبل التعديل (مثل Program Files). نزّل أحدث ملف zip من صفحة الإصدارات الرسمية في GitHub، ثم أغلق التطبيق وفك الضغط في نفس المجلد.';
 
   @override
   String get updateOfficialReleasesLabel => 'إصدارات GitHub الرسمية';
@@ -2454,4 +2454,103 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get fixturesChannelsFailed => 'تعذّر البحث عن القنوات.';
+
+  @override
+  String get castTitle => 'اعرض على التلفزيون';
+
+  @override
+  String get castSearching =>
+      'جارٍ البحث عن أجهزة التلفزيون على نفس شبكة الواي فاي…';
+
+  @override
+  String get castNoDevices =>
+      'لم نجد أي تلفزيون. تأكد أن التلفزيون يعمل ومتصل بنفس شبكة الواي فاي المتصل بها هذا الجهاز.';
+
+  @override
+  String get castSearchAgain => 'ابحث مرة أخرى';
+
+  @override
+  String get castKindChromecast => 'Chromecast / Google TV';
+
+  @override
+  String get castKindDlna => 'تلفزيون ذكي (DLNA)';
+
+  @override
+  String castNowOn(String name) {
+    return 'يعرض الآن على $name';
+  }
+
+  @override
+  String get castNothing => 'انتظر حتى يبدأ البث ثم أرسله إلى التلفزيون.';
+
+  @override
+  String castConnecting(String name) {
+    return 'جارٍ الاتصال بـ $name…';
+  }
+
+  @override
+  String get castLoading => 'جارٍ التحميل على التلفزيون…';
+
+  @override
+  String castPlayingOn(String name) {
+    return 'يعرض الآن على $name';
+  }
+
+  @override
+  String get castPaused => 'متوقف مؤقتًا';
+
+  @override
+  String get castIdle => 'توقف التلفزيون عن العرض';
+
+  @override
+  String get castFailed => 'تعذّر على التلفزيون تشغيل هذا البث.';
+
+  @override
+  String get castFailedHint =>
+      'بعض أجهزة التلفزيون لا تشغّل بعض بثوث IPTV، ويجب أن يصل التلفزيون إلى مزوّد الخدمة مباشرة. حاول مرة أخرى، أو جرّب تلفزيونًا آخر، أو شغّله على هذا الجهاز.';
+
+  @override
+  String get castRetry => 'حاول مرة أخرى';
+
+  @override
+  String get castPause => 'إيقاف مؤقت';
+
+  @override
+  String get castResume => 'تشغيل';
+
+  @override
+  String get castVolumeDown => 'خفض الصوت';
+
+  @override
+  String get castVolumeUp => 'رفع الصوت';
+
+  @override
+  String get castStop => 'إيقاف العرض على التلفزيون';
+
+  @override
+  String get castPlayHere => 'شغّل على هذا الجهاز';
+
+  @override
+  String get castLeaveNote =>
+      'يمكنك الخروج من هذه الصفحة وسيستمر التلفزيون بالعرض، وجوالك يصبح الريموت.';
+
+  @override
+  String get castEnded => 'لا يوجد عرض على التلفزيون الآن.';
+
+  @override
+  String get updateReadyBodyWindows =>
+      'تطابقت بصمة الحزمة الرسمية. اضغط «تثبيت وإعادة تشغيل»: سيُغلق التطبيق ويحدّث نفسه ثم يفتح من جديد خلال ثوانٍ. مصادرك وقوائمك ومفضلتك وتقدّم المشاهدة تبقى كما هي.';
+
+  @override
+  String get updateDownloadInstallAction => 'تحميل وتثبيت';
+
+  @override
+  String get updateInstallRestartAction => 'تثبيت وإعادة تشغيل';
+
+  @override
+  String get updateOpenDownloadPage => 'فتح صفحة التحميل';
+
+  @override
+  String get updateWindowsRestartNote =>
+      'يحمّل التطبيق التحديث ويتحقق منه، ثم يُغلق ويفتح من جديد على النسخة الجديدة.';
 }

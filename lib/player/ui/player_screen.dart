@@ -12,6 +12,9 @@ import '../../core/net/redact.dart';
 import '../../core/platform/window_fullscreen.dart';
 import '../../core/time/clock.dart';
 import '../../epg/epg_providers.dart';
+import '../../features/cast/cast_controller.dart';
+import '../../features/cast/cast_models.dart';
+import '../../features/cast/cast_screen.dart';
 import '../../features/channel_lists/channel_list_dialogs.dart';
 import '../../features/companion/companion_screen.dart';
 import '../../features/companion/companion_service.dart';
@@ -1586,6 +1589,59 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     if (navigator.mounted) unawaited(openPlayer(navigator.context, request));
   }
 
+  /// "Cast to TV": picks a TV, stops playing here (the subscription
+  /// serves one stream instead of two) and hands the stream to the TV,
+  /// with a remote on this device.
+  Future<void> _castToTv() async {
+    if (!mounted || _exiting) return;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    StreamRequest? ready() {
+      final stream = _controller.request;
+      final s = _session;
+      if (stream == null ||
+          s.error != null ||
+          _controller.itemKey != s.itemKey.encode()) {
+        return null;
+      }
+      return stream;
+    }
+
+    if (ready() == null) {
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l10n.castNothing)));
+      return;
+    }
+    final device = await _dialog(() => showCastDevicePicker(context));
+    if (device == null || !mounted || _exiting) return;
+    // What plays now (a zap may have happened while the dialog was open).
+    final stream = ready();
+    if (stream == null) return;
+    final s = _session;
+    final position = _controller.state.value.position;
+    final live = stream.isLive;
+    final media = CastMedia(
+      url: stream.url,
+      title: s.title ?? stream.title ?? '',
+      live: live,
+      contentType: stream.isHls ? 'application/x-mpegURL' : null,
+      startAt: live || position <= Duration.zero ? null : position,
+      imageUrl: s.channel?.logo,
+    );
+    final resume = live || position <= Duration.zero
+        ? s.request
+        : s.request.copyWith(startAt: position);
+    ref
+        .read(ringLogProvider)
+        .info('Player: casting to a ${device.kind.name} TV');
+    final cast = ref.read(castControllerProvider.notifier);
+    final navigator = Navigator.of(context);
+    await _stopForCompanion();
+    unawaited(cast.start(device, media, resume: resume));
+    if (navigator.mounted) unawaited(navigator.push(CastRemoteScreen.route()));
+  }
+
   Future<void> _companionControl(CompanionControl command) async {
     if (!mounted || _exiting) return;
     switch (command) {
@@ -2712,6 +2768,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         icon: const Icon(Icons.swap_calls),
                         label: Text(l10n.alternativesTitle),
                       ),
+                    TextButton.icon(
+                      key: const ValueKey('player-osd-cast'),
+                      onPressed: () => unawaited(_castToTv()),
+                      icon: const Icon(Icons.cast),
+                      label: Text(l10n.castTitle),
+                    ),
                     const CompanionSendButton(),
                   ],
                 ),

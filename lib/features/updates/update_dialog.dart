@@ -7,6 +7,7 @@ import '../../app/providers.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/bidi_text.dart';
+import 'release_notes.dart';
 import 'update_controller.dart';
 import 'update_models.dart';
 import 'update_validation.dart';
@@ -80,6 +81,7 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog>
     final state = ref.watch(updateControllerProvider);
     final platform = ref.watch(targetPlatformProvider);
     final isAndroid = platform == TargetPlatform.android;
+    final isWindows = platform == TargetPlatform.windows;
     final controller = ref.read(updateControllerProvider.notifier);
 
     return PopScope(
@@ -99,7 +101,13 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog>
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 340),
             child: SingleChildScrollView(
-              child: _buildBody(context, l10n, state, isAndroid: isAndroid),
+              child: _buildBody(
+                context,
+                l10n,
+                state,
+                isAndroid: isAndroid,
+                isWindows: isWindows,
+              ),
             ),
           ),
         ),
@@ -109,6 +117,7 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog>
           state,
           controller,
           isAndroid: isAndroid,
+          isWindows: isWindows,
         ),
       ),
     );
@@ -119,6 +128,7 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog>
     AppLocalizations l10n,
     UpdateState state, {
     required bool isAndroid,
+    required bool isWindows,
   }) {
     final theme = Theme.of(context).textTheme;
     final installedLabel = state.installedVersion?.displayLabel;
@@ -168,6 +178,7 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog>
           UpdatePhase.available => _AvailableSection(
             state: state,
             isAndroid: isAndroid,
+            isWindows: isWindows,
           ),
           UpdatePhase.downloading => _DownloadingSection(state: state),
           UpdatePhase.verifying => Row(
@@ -198,7 +209,10 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog>
                 ],
               ),
               const SizedBox(height: Spacing.sm),
-              Text(l10n.updateReadyBody, style: theme.bodyMedium),
+              Text(
+                isWindows ? l10n.updateReadyBodyWindows : l10n.updateReadyBody,
+                style: theme.bodyMedium,
+              ),
               if (state.permissionGrantedOnReturn) ...[
                 const SizedBox(height: Spacing.sm),
                 Text(
@@ -285,7 +299,15 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog>
     UpdateState state,
     UpdateController controller, {
     required bool isAndroid,
+    required bool isWindows,
   }) {
+    final selfUpdates = (isAndroid || isWindows) && state.canSelfUpdate;
+    Widget openPage({bool autofocus = false}) => TextButton(
+      key: const ValueKey('update-open-page'),
+      autofocus: autofocus,
+      onPressed: () => unawaited(controller.openReleasePage()),
+      child: Text(l10n.updateOpenDownloadPage),
+    );
     switch (state.phase) {
       case UpdatePhase.idle:
       case UpdatePhase.checking:
@@ -315,17 +337,22 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog>
         return [
           TextButton(
             key: const ValueKey('update-close'),
-            autofocus: !isAndroid || !state.canSelfUpdate,
             onPressed: () => Navigator.of(context).pop(),
             child: Text(l10n.commonClose),
           ),
-          if (isAndroid && state.canSelfUpdate)
+          if (selfUpdates)
             FilledButton(
               key: const ValueKey('update-download'),
               autofocus: true,
               onPressed: () => unawaited(controller.downloadUpdate()),
-              child: Text(l10n.updateDownloadAction),
-            ),
+              child: Text(
+                isWindows
+                    ? l10n.updateDownloadInstallAction
+                    : l10n.updateDownloadAction,
+              ),
+            )
+          else if (isAndroid || isWindows)
+            openPage(autofocus: true),
         ];
       case UpdatePhase.downloading:
       case UpdatePhase.verifying:
@@ -348,7 +375,11 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog>
             key: const ValueKey('update-install'),
             autofocus: true,
             onPressed: () => unawaited(controller.confirmAndInstall()),
-            child: Text(l10n.updateInstallAction),
+            child: Text(
+              isWindows
+                  ? l10n.updateInstallRestartAction
+                  : l10n.updateInstallAction,
+            ),
           ),
         ];
       case UpdatePhase.permissionRequired:
@@ -402,6 +433,7 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog>
             onPressed: () => Navigator.of(context).pop(),
             child: Text(l10n.commonClose),
           ),
+          if (isAndroid || isWindows) openPage(),
           FilledButton(
             key: const ValueKey('update-retry'),
             autofocus: true,
@@ -414,17 +446,25 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog>
 }
 
 class _AvailableSection extends StatelessWidget {
-  const _AvailableSection({required this.state, required this.isAndroid});
+  const _AvailableSection({
+    required this.state,
+    required this.isAndroid,
+    required this.isWindows,
+  });
 
   final UpdateState state;
   final bool isAndroid;
+  final bool isWindows;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context).textTheme;
     final release = state.release;
-    final notes = release?.body.trim() ?? '';
+    final notes = releaseNotesFor(
+      release?.body ?? '',
+      arabic: Localizations.localeOf(context).languageCode == 'ar',
+    );
     final asset = state.selectedAsset;
 
     return Column(
@@ -454,7 +494,18 @@ class _AvailableSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: Spacing.md),
-        if (isAndroid) ...[
+        if (isWindows && asset != null && state.canSelfUpdate) ...[
+          BidiText(
+            l10n.updatePackageInfo(asset.name, formatUpdateBytes(asset.size)),
+            style: theme.bodySmall?.copyWith(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: Spacing.xs),
+          Text(
+            l10n.updateWindowsRestartNote,
+            key: const ValueKey('update-windows-restart-note'),
+            style: theme.bodySmall?.copyWith(color: AppColors.textSecondary),
+          ),
+        ] else if (isAndroid) ...[
           if (asset != null && state.canSelfUpdate)
             BidiText(
               l10n.updatePackageInfo(asset.name, formatUpdateBytes(asset.size)),

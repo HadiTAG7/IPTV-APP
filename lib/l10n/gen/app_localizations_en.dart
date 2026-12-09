@@ -2157,7 +2157,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateWindowsNotice =>
-      'In-app installation is available on Android only. On Windows, download the latest release zip from the official GitHub Releases page, close the app, and extract it into the same folder.';
+      'Installing here isn\'t possible because the app\'s folder can\'t be changed (for example under Program Files). Download the latest zip from the official GitHub Releases page, close the app, and extract it into the same folder.';
 
   @override
   String get updateOfficialReleasesLabel => 'Official GitHub Releases';
@@ -2408,4 +2408,102 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fixturesChannelsFailed => 'Couldn\'t search for channels.';
+
+  @override
+  String get castTitle => 'Cast to TV';
+
+  @override
+  String get castSearching => 'Looking for TVs on this Wi-Fi…';
+
+  @override
+  String get castNoDevices =>
+      'No TV found. Make sure the TV is on and connected to the same Wi-Fi as this device.';
+
+  @override
+  String get castSearchAgain => 'Search again';
+
+  @override
+  String get castKindChromecast => 'Chromecast / Google TV';
+
+  @override
+  String get castKindDlna => 'Smart TV (DLNA)';
+
+  @override
+  String castNowOn(String name) {
+    return 'Now casting to $name';
+  }
+
+  @override
+  String get castNothing => 'Wait for the stream to start, then cast it.';
+
+  @override
+  String castConnecting(String name) {
+    return 'Connecting to $name…';
+  }
+
+  @override
+  String get castLoading => 'Loading on the TV…';
+
+  @override
+  String castPlayingOn(String name) {
+    return 'Playing on $name';
+  }
+
+  @override
+  String get castPaused => 'Paused';
+
+  @override
+  String get castIdle => 'The TV stopped playing';
+
+  @override
+  String get castFailed => 'The TV couldn\'t play this stream.';
+
+  @override
+  String get castFailedHint =>
+      'Some TVs can\'t play some IPTV streams, and the TV must reach your provider directly. Try again, try another TV, or play it here.';
+
+  @override
+  String get castRetry => 'Try again';
+
+  @override
+  String get castPause => 'Pause';
+
+  @override
+  String get castResume => 'Play';
+
+  @override
+  String get castVolumeDown => 'Volume down';
+
+  @override
+  String get castVolumeUp => 'Volume up';
+
+  @override
+  String get castStop => 'Stop casting';
+
+  @override
+  String get castPlayHere => 'Play on this device';
+
+  @override
+  String get castLeaveNote =>
+      'You can leave this page: the TV keeps playing. Your phone becomes the remote.';
+
+  @override
+  String get castEnded => 'Nothing is casting.';
+
+  @override
+  String get updateReadyBodyWindows =>
+      'The official package checksum matched. Press Install and restart: the app closes, updates itself and opens again in a few seconds. Your sources, lists, favorites and watch progress stay untouched.';
+
+  @override
+  String get updateDownloadInstallAction => 'Download and install';
+
+  @override
+  String get updateInstallRestartAction => 'Install and restart';
+
+  @override
+  String get updateOpenDownloadPage => 'Open download page';
+
+  @override
+  String get updateWindowsRestartNote =>
+      'The app downloads the update, checks it, then closes and reopens on the new version.';
 }
