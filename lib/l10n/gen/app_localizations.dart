@@ -3907,6 +3907,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The TV guide could not be read.'**
   String get matchesSearchFailed;
+
+  /// No description provided for @fixturesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches'**
+  String get fixturesTitle;
+
+  /// No description provided for @fixturesTopCompetitions.
+  ///
+  /// In en, this message translates to:
+  /// **'Top competitions'**
+  String get fixturesTopCompetitions;
+
+  /// No description provided for @fixturesAllCompetitions.
+  ///
+  /// In en, this message translates to:
+  /// **'All competitions'**
+  String get fixturesAllCompetitions;
+
+  /// No description provided for @fixturesRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get fixturesRefresh;
+
+  /// No description provided for @fixturesUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {time}'**
+  String fixturesUpdated(String time);
+
+  /// No description provided for @fixturesLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the week\'s matches…'**
+  String get fixturesLoading;
+
+  /// No description provided for @fixturesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update the schedule. Showing the last saved one.'**
+  String get fixturesFailed;
+
+  /// No description provided for @fixturesFailedEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t download the match schedule. Check your internet connection.'**
+  String get fixturesFailedEmpty;
+
+  /// No description provided for @fixturesEmptyDay.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches on this day.'**
+  String get fixturesEmptyDay;
+
+  /// No description provided for @fixturesEmptyDayTop.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches in the top competitions on this day.'**
+  String get fixturesEmptyDayTop;
+
+  /// No description provided for @fixturesLive.
+  ///
+  /// In en, this message translates to:
+  /// **'LIVE'**
+  String get fixturesLive;
+
+  /// No description provided for @fixturesFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'FT'**
+  String get fixturesFinished;
+
+  /// No description provided for @fixturesOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Postponed'**
+  String get fixturesOff;
+
+  /// No description provided for @fixturesOtherCompetitions.
+  ///
+  /// In en, this message translates to:
+  /// **'Other competitions'**
+  String get fixturesOtherCompetitions;
+
+  /// No description provided for @fixturesFavoriteSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Your teams'**
+  String get fixturesFavoriteSection;
+
+  /// No description provided for @fixturesSourceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule from ESPN, refreshed automatically every day and during live matches. Times are in this device\'s time zone. Channels are found in your sources\' TV guide and channel names.'**
+  String get fixturesSourceNote;
+
+  /// No description provided for @fixturesChannelsSearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding channels…'**
+  String get fixturesChannelsSearching;
+
+  /// No description provided for @fixturesChannelsConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing this match (TV guide)'**
+  String get fixturesChannelsConfirmed;
+
+  /// No description provided for @fixturesChannelsLikely.
+  ///
+  /// In en, this message translates to:
+  /// **'May show it (one team in the TV guide)'**
+  String get fixturesChannelsLikely;
+
+  /// No description provided for @fixturesChannelsBroadcaster.
+  ///
+  /// In en, this message translates to:
+  /// **'Usual broadcaster of the competition (not confirmed)'**
+  String get fixturesChannelsBroadcaster;
+
+  /// No description provided for @fixturesChannelsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No channel for this match was found in your sources. Your TV guide may not name the teams.'**
+  String get fixturesChannelsNone;
+
+  /// No description provided for @fixturesChannelsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search for channels.'**
+  String get fixturesChannelsFailed;
 }
 
 class _AppLocalizationsDelegate

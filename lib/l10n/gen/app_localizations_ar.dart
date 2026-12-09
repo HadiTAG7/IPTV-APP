@@ -2381,4 +2381,77 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get matchesSearchFailed => 'تعذّرت قراءة دليل البرامج.';
+
+  @override
+  String get fixturesTitle => 'المباريات';
+
+  @override
+  String get fixturesTopCompetitions => 'أهم البطولات';
+
+  @override
+  String get fixturesAllCompetitions => 'كل البطولات';
+
+  @override
+  String get fixturesRefresh => 'تحديث';
+
+  @override
+  String fixturesUpdated(String time) {
+    return 'آخر تحديث $time';
+  }
+
+  @override
+  String get fixturesLoading => 'جارٍ تحميل مباريات الأسبوع…';
+
+  @override
+  String get fixturesFailed => 'تعذّر تحديث الجدول. يُعرض آخر جدول محفوظ.';
+
+  @override
+  String get fixturesFailedEmpty =>
+      'تعذّر تنزيل جدول المباريات. تحقق من اتصال الإنترنت.';
+
+  @override
+  String get fixturesEmptyDay => 'لا توجد مباريات في هذا اليوم.';
+
+  @override
+  String get fixturesEmptyDayTop =>
+      'لا توجد مباريات لأهم البطولات في هذا اليوم.';
+
+  @override
+  String get fixturesLive => 'مباشر';
+
+  @override
+  String get fixturesFinished => 'انتهت';
+
+  @override
+  String get fixturesOff => 'مؤجلة';
+
+  @override
+  String get fixturesOtherCompetitions => 'بطولات أخرى';
+
+  @override
+  String get fixturesFavoriteSection => 'مباريات فرقك';
+
+  @override
+  String get fixturesSourceNote =>
+      'الجدول من ESPN ويتحدّث تلقائيًا كل يوم وأثناء المباريات المباشرة. الأوقات بتوقيت هذا الجهاز. تُعرف القنوات من دليل البرامج وأسماء القنوات في اشتراكاتك.';
+
+  @override
+  String get fixturesChannelsSearching => 'جارٍ البحث عن القنوات…';
+
+  @override
+  String get fixturesChannelsConfirmed => 'تعرض المباراة (حسب دليل البرامج)';
+
+  @override
+  String get fixturesChannelsLikely =>
+      'قد تعرضها (ذُكر أحد الفريقين في الدليل)';
+
+  @override
+  String get fixturesChannelsBroadcaster => 'الناقل المعتاد للبطولة (غير مؤكد)';
+
+  @override
+  String get fixturesChannelsNone =>
+      'لم نجد قناة لهذه المباراة في اشتراكاتك. قد لا يذكر دليل البرامج اسمي الفريقين.';
+
+  @override
+  String get fixturesChannelsFailed => 'تعذّر البحث عن القنوات.';
 }

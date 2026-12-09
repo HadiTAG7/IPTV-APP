@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../features/companion/companion_screen.dart';
 import '../features/diagnostics/diagnostics_screen.dart';
 import '../features/favorites/favorites_screen.dart';
+import '../features/fixtures/fixtures_screen.dart';
 import '../features/guide/guide_screen.dart';
 import '../features/help/help_screen.dart';
 import '../features/live/live_screen.dart';
@@ -32,6 +33,7 @@ import 'shell_tv.dart';
 enum HomeTab {
   live,
   guide,
+  matches,
   movies,
   series,
   search,
@@ -48,6 +50,7 @@ enum HomeTab {
     guide,
     movies,
     series,
+    matches,
     search,
     favorites,
     companion,
@@ -55,6 +58,7 @@ enum HomeTab {
   ];
   static const phoneTabs = [live, guide, movies, series, more];
   static const phoneMoreItems = [
+    matches,
     search,
     favorites,
     companion,
@@ -66,6 +70,7 @@ enum HomeTab {
   String label(AppLocalizations l10n) => switch (this) {
     live => l10n.navLive,
     guide => l10n.navGuide,
+    matches => l10n.fixturesTitle,
     movies => l10n.navMovies,
     series => l10n.navSeries,
     search => l10n.navSearch,
@@ -81,6 +86,7 @@ enum HomeTab {
   IconData get icon => switch (this) {
     live => Icons.live_tv_outlined,
     guide => Icons.view_timeline_outlined,
+    matches => Icons.sports_soccer,
     movies => Icons.movie_outlined,
     series => Icons.video_library_outlined,
     search => Icons.search,
@@ -98,6 +104,7 @@ enum HomeTab {
 Widget defaultHomePage(HomeTab tab) => switch (tab) {
   HomeTab.live => const LiveScreen(),
   HomeTab.guide => const GuideScreen(),
+  HomeTab.matches => const FixturesScreen(),
   HomeTab.movies => const MoviesScreen(),
   HomeTab.series => const SeriesScreen(),
   HomeTab.search => const SearchScreen(),

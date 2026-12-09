@@ -2334,4 +2334,78 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get matchesSearchFailed => 'The TV guide could not be read.';
+
+  @override
+  String get fixturesTitle => 'Matches';
+
+  @override
+  String get fixturesTopCompetitions => 'Top competitions';
+
+  @override
+  String get fixturesAllCompetitions => 'All competitions';
+
+  @override
+  String get fixturesRefresh => 'Refresh';
+
+  @override
+  String fixturesUpdated(String time) {
+    return 'Updated $time';
+  }
+
+  @override
+  String get fixturesLoading => 'Loading the week\'s matches…';
+
+  @override
+  String get fixturesFailed =>
+      'Couldn\'t update the schedule. Showing the last saved one.';
+
+  @override
+  String get fixturesFailedEmpty =>
+      'Couldn\'t download the match schedule. Check your internet connection.';
+
+  @override
+  String get fixturesEmptyDay => 'No matches on this day.';
+
+  @override
+  String get fixturesEmptyDayTop =>
+      'No matches in the top competitions on this day.';
+
+  @override
+  String get fixturesLive => 'LIVE';
+
+  @override
+  String get fixturesFinished => 'FT';
+
+  @override
+  String get fixturesOff => 'Postponed';
+
+  @override
+  String get fixturesOtherCompetitions => 'Other competitions';
+
+  @override
+  String get fixturesFavoriteSection => 'Your teams';
+
+  @override
+  String get fixturesSourceNote =>
+      'Schedule from ESPN, refreshed automatically every day and during live matches. Times are in this device\'s time zone. Channels are found in your sources\' TV guide and channel names.';
+
+  @override
+  String get fixturesChannelsSearching => 'Finding channels…';
+
+  @override
+  String get fixturesChannelsConfirmed => 'Showing this match (TV guide)';
+
+  @override
+  String get fixturesChannelsLikely => 'May show it (one team in the TV guide)';
+
+  @override
+  String get fixturesChannelsBroadcaster =>
+      'Usual broadcaster of the competition (not confirmed)';
+
+  @override
+  String get fixturesChannelsNone =>
+      'No channel for this match was found in your sources. Your TV guide may not name the teams.';
+
+  @override
+  String get fixturesChannelsFailed => 'Couldn\'t search for channels.';
 }
