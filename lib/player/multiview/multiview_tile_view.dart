@@ -49,11 +49,12 @@ class MultiViewButton extends StatelessWidget {
 /// One tile of the split screen on screen: the video, its number, the
 /// channel's name, the opening and reconnect states, the failure with
 /// Retry, the big "Add channel" button when empty, and on hover the
-/// Change channel, Separate window (not when failed) and Remove buttons,
-/// and Show all tiles on a maximized tile.
+/// Change channel, Pin audio (not when failed), Separate window (not when
+/// failed) and Remove buttons, and Show all tiles on a maximized tile.
 ///
-/// [active] draws the gold border of the tile that is heard and that the
-/// keys act on; [heard] puts the speaker (or the muted one) by its name.
+/// [active] draws the gold border of the tile that the keys act on;
+/// [heard] puts the speaker (or the muted one) by its name, and [pinned] a
+/// pin next to it while the sound is pinned to this tile.
 /// Clicks report [onTap] and [onDoubleTap]; pointer enter/exit report
 /// [onHover]. Rebuilt by the screen when [tile] changes.
 class MultiViewTileView extends StatelessWidget {
@@ -63,6 +64,7 @@ class MultiViewTileView extends StatelessWidget {
     required this.number,
     required this.active,
     required this.heard,
+    this.pinned = false,
     required this.hovered,
     required this.aspect,
     required this.onTap,
@@ -72,6 +74,7 @@ class MultiViewTileView extends StatelessWidget {
     required this.onChange,
     required this.onRemove,
     required this.onRetry,
+    this.onPin,
     this.onDetach,
     this.onShowAll,
   });
@@ -82,9 +85,13 @@ class MultiViewTileView extends StatelessWidget {
   final int number;
   final bool active;
 
-  /// Whether the sound is this tile's (the active one, also while it is
-  /// shown alone without the border).
+  /// Whether the sound is this tile's (the pinned one, else the active
+  /// one, also while it is shown alone without the border).
   final bool heard;
+
+  /// Whether the sound is pinned to this tile (it stays whichever tile is
+  /// selected).
+  final bool pinned;
   final bool hovered;
   final AspectMode aspect;
   final VoidCallback onTap;
@@ -94,6 +101,10 @@ class MultiViewTileView extends StatelessWidget {
   final VoidCallback onChange;
   final VoidCallback onRemove;
   final VoidCallback onRetry;
+
+  /// Pins the sound to this tile, or unpins it when [pinned]; null when it
+  /// cannot hold the sound (empty or failed).
+  final VoidCallback? onPin;
 
   /// Null where there are no separate windows.
   final VoidCallback? onDetach;
@@ -110,8 +121,9 @@ class MultiViewTileView extends StatelessWidget {
     final failed = status == MultiViewTileStatus.failed;
     // A failed tile has no stream to hand over (Retry first).
     final detach = failed ? null : onDetach;
+    final pin = failed ? null : onPin;
     final showAll = onShowAll;
-    final buttons = detach == null ? 2 : 3;
+    final buttons = 2 + (detach == null ? 0 : 1) + (pin == null ? 0 : 1);
     // The buttons sit above the click area, so their clicks never wait for
     // the tile's double click.
     return MouseRegion(
@@ -178,6 +190,17 @@ class MultiViewTileView extends StatelessWidget {
                       label: l10n.multiviewChangeChannel,
                       onPressed: onChange,
                     ),
+                    if (pin != null) ...[
+                      const SizedBox(width: Spacing.sm),
+                      MultiViewButton(
+                        key: const ValueKey('multiview-pin'),
+                        icon: pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                        label: pinned
+                            ? l10n.multiviewPinRelease
+                            : l10n.multiviewPinAudio,
+                        onPressed: pin,
+                      ),
+                    ],
                     if (detach != null) ...[
                       const SizedBox(width: Spacing.sm),
                       MultiViewButton(
@@ -292,6 +315,15 @@ class MultiViewTileView extends StatelessWidget {
                 tile.userMuted ? 'multiview-muted' : 'multiview-audible',
               ),
               size: 16,
+              color: AppColors.accent,
+            ),
+            const SizedBox(width: Spacing.xs),
+          ],
+          if (pinned) ...[
+            const Icon(
+              Icons.push_pin,
+              key: ValueKey('multiview-pinned'),
+              size: 14,
               color: AppColors.accent,
             ),
             const SizedBox(width: Spacing.xs),

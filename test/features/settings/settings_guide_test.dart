@@ -614,6 +614,7 @@ void main() {
     // A large phone in landscape gets the rail, with a Settings tab.
     tester.view.physicalSize = const Size(915, 412) * 2;
     await settle(tester);
+    await tester.ensureVisible(find.byKey(settingsRail));
     await tester.tap(find.byKey(settingsRail));
     await settle(tester);
     expect(find.byType(SettingsScreen), findsOneWidget);

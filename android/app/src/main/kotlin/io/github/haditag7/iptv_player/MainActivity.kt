@@ -3,18 +3,25 @@ package io.github.haditag7.iptv_player
 import android.app.ActivityManager
 import android.app.PictureInPictureParams
 import android.app.UiModeManager
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.media.MediaCodecList
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.util.Rational
 import android.view.Display
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 /**
  * Hosts Flutter and answers `app/device` → `getCaps` with the device facts the
@@ -25,6 +32,7 @@ class MainActivity : FlutterActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var pipChannel: MethodChannel? = null
+    private var updateChannel: MethodChannel? = null
     private var pipEligible = false
 
     private fun supportsPip(): Boolean =
@@ -65,6 +73,8 @@ class MainActivity : FlutterActivity() {
         setPipEligible(false)
         pipChannel?.setMethodCallHandler(null)
         pipChannel = null
+        updateChannel?.setMethodCallHandler(null)
+        updateChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -94,7 +104,163 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        updateChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, UPDATE_CHANNEL).also {
+            it.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isSupported" -> result.success(true)
+                    "canRequestPackageInstalls" -> result.success(canInstallUnknownApps())
+                    "openInstallPermissionSettings" -> result.success(openUnknownAppSourcesSettings())
+                    "installApk" -> {
+                        val path = (call.arguments as? Map<*, *>)?.get("path") as? String
+                        if (path.isNullOrBlank()) {
+                            result.success(mapOf("status" to "invalidFile", "message" to "Missing APK path"))
+                        } else {
+                            Thread {
+                                val outcome = validateAndPrepareApk(path)
+                                mainHandler.post {
+                                    val file = outcome.file
+                                    if (file == null) {
+                                        result.success(
+                                            mapOf(
+                                                "status" to outcome.status,
+                                                "message" to outcome.message,
+                                            ),
+                                        )
+                                    } else {
+                                        result.success(launchApkInstaller(file))
+                                    }
+                                }
+                            }.start()
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
     }
+
+    private fun canInstallUnknownApps(): Boolean =
+        safe(false) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                applicationContext.packageManager.canRequestPackageInstalls()
+            } else {
+                true
+            }
+        }
+
+    private fun openUnknownAppSourcesSettings(): Boolean {
+        if (isFinishing || isDestroyed) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val perAppIntent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${applicationContext.packageName}"),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                startActivity(perAppIntent)
+                return true
+            } catch (_: ActivityNotFoundException) {
+                // Some TV builds omit the per-app page; fall through to Security settings.
+            } catch (_: Throwable) {
+                return false
+            }
+        }
+        return try {
+            startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private data class ApkCheckOutcome(
+        val file: File? = null,
+        val status: String = "failed",
+        val message: String? = null,
+    )
+
+    private fun validateAndPrepareApk(rawPath: String): ApkCheckOutcome =
+        safe(ApkCheckOutcome(status = "failed", message = "Could not inspect APK")) {
+            val updatesDir = File(applicationContext.cacheDir, UPDATES_DIR_NAME).canonicalFile
+            val apkFile = File(rawPath).canonicalFile
+            if (apkFile.parentFile != updatesDir || !apkFile.isFile || !apkFile.name.endsWith(".apk") || apkFile.length() <= 0L) {
+                return ApkCheckOutcome(status = "invalidFile", message = "APK must reside inside cache/updates")
+            }
+            val pm = applicationContext.packageManager
+            val archiveInfo = readArchivePackageInfo(pm, apkFile.path)
+                ?: return ApkCheckOutcome(status = "invalidFile", message = "Unreadable APK archive")
+            if (archiveInfo.packageName != applicationContext.packageName) {
+                return ApkCheckOutcome(
+                    status = "packageMismatch",
+                    message = "APK package does not match installed application",
+                )
+            }
+            val installedInfo = readInstalledPackageInfo(pm, applicationContext.packageName)
+            if (installedInfo != null) {
+                val archiveCode = packageVersionCode(archiveInfo)
+                val installedCode = packageVersionCode(installedInfo)
+                if (archiveCode > 0L && installedCode > 0L && archiveCode < installedCode) {
+                    return ApkCheckOutcome(
+                        status = "downgrade",
+                        message = "APK versionCode $archiveCode is older than installed $installedCode",
+                    )
+                }
+            }
+            ApkCheckOutcome(file = apkFile, status = "ok")
+        }
+
+    private fun launchApkInstaller(apkFile: File): Map<String, Any?> {
+        if (!canInstallUnknownApps()) {
+            return mapOf("status" to "permissionRequired")
+        }
+        if (isFinishing || isDestroyed) {
+            return mapOf("status" to "failed", "message" to "Activity unavailable")
+        }
+        return try {
+            val authority = "${applicationContext.packageName}$UPDATE_FILE_PROVIDER_SUFFIX"
+            val apkUri = FileProvider.getUriForFile(this, authority, apkFile)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, APK_MIME_TYPE)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            mapOf("status" to "launched")
+        } catch (_: ActivityNotFoundException) {
+            mapOf("status" to "noInstallerActivity")
+        } catch (error: SecurityException) {
+            mapOf("status" to "permissionRequired", "message" to error.message)
+        } catch (error: Throwable) {
+            mapOf("status" to "failed", "message" to error.message)
+        }
+    }
+
+    private fun readArchivePackageInfo(pm: PackageManager, apkPath: String): PackageInfo? =
+        safe(null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageArchiveInfo(apkPath, PackageManager.PackageInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageArchiveInfo(apkPath, 0)
+            }
+        }
+
+    private fun readInstalledPackageInfo(pm: PackageManager, pkg: String): PackageInfo? =
+        safe(null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(pkg, 0)
+            }
+        }
+
+    private fun packageVersionCode(info: PackageInfo): Long =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
 
     private fun readCaps(): Map<String, Any?> {
         val pm = applicationContext.packageManager
@@ -179,6 +345,10 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val CHANNEL = "app/device"
+        const val UPDATE_CHANNEL = "app/update"
+        const val UPDATES_DIR_NAME = "updates"
+        const val UPDATE_FILE_PROVIDER_SUFFIX = ".update_file_provider"
+        const val APK_MIME_TYPE = "application/vnd.android.package-archive"
         const val FEATURE_FIRE_TV = "amazon.hardware.fire_tv"
 
         /** `Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS` (API 29), inlined for API 24. */

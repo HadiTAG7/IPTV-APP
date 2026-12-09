@@ -110,7 +110,11 @@ void main() {
       // OK on a rail item opens that tab and moves into it.
       await press(tester, toRail);
       await press(tester, toRail);
-      for (var i = 0; i < 5; i++) {
+      for (
+        var i = HomeTab.tvTabs.indexOf(HomeTab.guide);
+        i < HomeTab.tvTabs.indexOf(HomeTab.settings);
+        i++
+      ) {
         await press(tester, LogicalKeyboardKey.arrowDown);
       }
       expect(focusedIn(_railKey(HomeTab.settings)), isTrue);
@@ -121,7 +125,7 @@ void main() {
 
       // Up from the first rail item reaches the source switcher.
       await press(tester, toRail);
-      for (var i = 0; i < 7; i++) {
+      for (var i = 0; i <= HomeTab.tvTabs.indexOf(HomeTab.settings); i++) {
         await press(tester, LogicalKeyboardKey.arrowUp);
       }
       expect(focusedIn(const ValueKey('rail-source')), isTrue);

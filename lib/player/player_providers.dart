@@ -23,6 +23,7 @@ import '../sources/models.dart';
 import '../sources/source_adapter.dart';
 import '../sources/source_repository.dart';
 import '../sources/xtream/xtream_adapter.dart';
+import 'channel_video_preferences.dart';
 import 'engine/engine_factory.dart';
 import 'engine/engine_policy.dart';
 import 'session/playback_controller.dart';
@@ -273,11 +274,48 @@ PlaybackController createPlaybackController({
     );
   }
 
-  final engineFactory = engines ?? () => read(playerEngineFactoryProvider);
+  VideoViewType? channelView;
+  VideoViewType? lastView;
+  final videoPreferences = read(channelVideoPreferencesProvider);
+  final engineFactory =
+      engines ??
+      () {
+        final options = read(engineOptionsProvider);
+        return read(engineFactoryBuilderProvider)(
+          options.copyWith(
+            exoViewType: read(videoOutputTrialOverrideProvider) != null
+                ? options.exoViewType
+                : channelView ?? options.exoViewType,
+          ),
+        );
+      };
   final fallbackFactory = engineFactory();
   controller = PlaybackController(
     factory: (kind) =>
         mounted() ? engineFactory()(kind) : fallbackFactory(kind),
+    prepareEngine: engines != null
+        ? null
+        : (key) async {
+            if (!mounted()) return false;
+            final item = PlayerItemKey.tryDecode(key);
+            try {
+              final preference = item?.kind == PlayableKind.live
+                  ? await videoPreferences.read(item!.sourceId, item.key)
+                  : null;
+              channelView = preference?.viewType;
+            } on Object {
+              channelView = null;
+              log.warn('Could not read local video preferences');
+            }
+            if (!mounted()) return false;
+            final options = read(engineOptionsProvider);
+            final next = read(videoOutputTrialOverrideProvider) != null
+                ? options.exoViewType
+                : channelView ?? options.exoViewType;
+            final changed = lastView != null && next != lastView;
+            lastView = next;
+            return changed;
+          },
     policyInput: policyInput,
     clock: read(clockProvider),
     onWakelockChanged: read(playerWakelockHoldsProvider).holder(),

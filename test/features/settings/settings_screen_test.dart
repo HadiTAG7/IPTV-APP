@@ -39,6 +39,7 @@ const _rowOrder = [
   'settings-diagnostics',
   'settings-help',
   'settings-about',
+  'settings-updates',
   'settings-licenses',
 ];
 
@@ -83,6 +84,7 @@ void main() {
       expect(focusedIn(const ValueKey('settings-licenses')), isTrue);
 
       // Back up a few rows.
+      await press(tester, LogicalKeyboardKey.arrowUp);
       await press(tester, LogicalKeyboardKey.arrowUp);
       await press(tester, LogicalKeyboardKey.arrowUp);
       expect(focusedIn(const ValueKey('settings-help')), isTrue);

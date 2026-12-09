@@ -139,6 +139,36 @@ class AccountController with WidgetsBindingObserver {
   Stream<AccountView> get views => _views.stream;
   AccountView view = const AccountView();
   AccountSession? _session;
+
+  /// Public identity only; never exposes a Firebase token to LAN features.
+  String? get companionAccountId => _session?.uid;
+
+  /// Proves access to this account's private records without sending its
+  /// credentials to a peer. The key is deliberately not returned or cached.
+  /// The private envelope is skipped by generic sync on old and new clients.
+  /// Account changes invalidate in-flight proofs.
+  Future<String> companionProof(String message) async {
+    if (message.length > 16384) throw const AccountException('INVALID_REQUEST');
+    final original = _session;
+    if (original == null || _disposed || _authBusy) {
+      throw const AccountException('SIGN_IN_REQUIRED');
+    }
+    var session = original;
+    if (!session.expiresAt.isAfter(
+      DateTime.now().add(const Duration(minutes: 1)),
+    )) {
+      session = await api.refresh(session);
+    }
+    if (!identical(_session, original) || _disposed) {
+      throw const AccountException('ACCOUNT_CHANGED');
+    }
+    final result = await api.companionProof(session, message);
+    if (!identical(_session, original) || _disposed) {
+      throw const AccountException('ACCOUNT_CHANGED');
+    }
+    return result;
+  }
+
   Timer? _poll;
   Timer? _debounce;
   final _vaultTimers = <Timer>{};

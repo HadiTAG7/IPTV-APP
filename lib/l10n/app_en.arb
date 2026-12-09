@@ -1,5 +1,38 @@
 {
   "@@locale": "en",
+  "companionTitle": "Phone remote",
+  "companionNetworkNotice": "Control this app from a phone on the same Wi-Fi. Pairing stays active while you browse or watch. Use a trusted network: local HTTP is not encrypted. Backgrounding or closing the app revokes access.",
+  "companionScan": "Scan this QR code with your phone camera to browse lists, search, tune and control playback.",
+  "companionExpires": "This pairing expires after two hours. Stop and enable again for a new code.",
+  "companionCopy": "Copy pairing link",
+  "companionDisable": "Stop phone access",
+  "companionEnable": "Enable phone remote",
+  "companionDevices": "Playback receivers",
+  "companionHandoffNotice": "LAN only: both apps must stay open on the same network, signed in to the same account with the subscription synced. Internet is needed to verify the account. The receiver must accept; playback then stops here before starting there. Live TV, movies and episodes are supported; catch-up is not.",
+  "companionAddDevice": "Add receiver",
+  "companionNoDevices": "No receiver added for this session.",
+  "companionRemoveDevice": "Remove receiver",
+  "companionPairInstructions": "On the receiving device, open Phone remote and enable it. Copy its full pairing link and paste it here. No camera scanning inside this app is required. Links are kept only for this app session.",
+  "companionPairLink": "Receiver pairing link",
+  "companionSend": "Send playback to device",
+  "companionWaiting": "Waiting for the other device to accept and start…",
+  "companionSent": "Playback request sent. Check the receiving device.",
+  "companionAcceptTitle": "Receive playback?",
+  "companionAcceptMessage": "A device verified on your account wants to play this item here. Your current playback will be replaced. This request expires shortly.",
+  "companionAccept": "Accept playback",
+  "companionAccountRequired": "Sign in to the same account on both devices and sync the subscription before sending.",
+  "companionDeclined": "The receiver declined or did not accept in time. Playback here was kept running.",
+  "companionMissingItem": "This item is unavailable on the receiver. Sync its catalog and retry. Catch-up handoff is not supported.",
+  "companionConnections": "The receiver has no free subscription connection. Close another stream there and retry.",
+  "companionFailed": "Could not complete the request. Check the network, account and pairing link. If playback here has stopped, check the receiver before manually starting again to avoid using two connections.",
+  "alternativesTitle": "Channel alternatives",
+  "alternativesHelp": "Suggested matching feeds from your subscriptions. Programmes, language and delay may differ.",
+  "alternativesEmpty": "No matching alternatives in the downloaded channel catalogues.",
+  "pictureTitle": "Adjust this channel's picture",
+  "pictureHelp": "If colours look washed out or too bright, try the other video output. Keep it only if the picture improves; it reverts after 15 seconds. Saved on this device only.",
+  "pictureTryChannel": "Try other output for this channel",
+  "pictureTryDevice": "Try other output for this device",
+  "pictureResetChannel": "Use device default for this channel",
   "appTitle": "IPTV Player",
   "@appTitle": {
     "description": "App name shown in the launcher, title bar and About."
@@ -1272,5 +1305,174 @@
     }
   },
   "multiviewDeleteLayout": "Delete layout",
-  "multiviewLayoutEmpty": "Add at least one channel before saving."
+  "multiviewLayoutEmpty": "Add at least one channel before saving.",
+  "updateCheckTitle": "Check for updates",
+  "updateDialogTitle": "App update",
+  "updateChecking": "Checking for updates…",
+  "updateUpToDate": "You are using the latest official version.",
+  "updateAvailableBadge": "Update available: ⁨{version}⁩",
+  "@updateAvailableBadge": {
+    "description": "Short badge shown on the Check for updates row in Settings when a newer official release is found. {version} is wrapped in U+2068/U+2069.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateCurrentVersion": "Current version: ⁨{version}⁩",
+  "@updateCurrentVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateLatestVersion": "Latest version: ⁨{version}⁩",
+  "@updateLatestVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateReleaseNotes": "What's new",
+  "updateNoReleaseNotes": "No release notes provided.",
+  "updatePackageInfo": "Package: ⁨{file}⁩ (⁨{size}⁩)",
+  "@updatePackageInfo": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "updateDownloadAction": "Download update",
+  "updateDownloading": "Downloading update…",
+  "updateDownloadProgress": "⁨{received}⁩ / ⁨{total}⁩",
+  "@updateDownloadProgress": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "updateDownloadCancelled": "Download cancelled.",
+  "updateVerifying": "Verifying SHA-256 checksum…",
+  "updateReadyTitle": "Update verified and ready to install",
+  "updateReadyBody": "The official package checksum matched. Confirm below to open the Android installer. Your sources, lists, favorites and watch progress stay untouched.",
+  "updateInstallAction": "Install update",
+  "updatePermissionTitle": "Allow installing updates",
+  "updatePermissionBody": "Android requires permission to install updates from this app. Open Settings, allow installs from this source, then return here to confirm installation.",
+  "updatePermissionSettingsAction": "Open settings",
+  "updatePermissionSettingsUnavailable": "Couldn't open the permission screen automatically. Enable “Install unknown apps” for this app in your device Settings, then press Install update.",
+  "updatePermissionGrantedNote": "Permission granted. Press Install update to open the Android installer.",
+  "updateLaunchingInstaller": "Opening Android installer…",
+  "updateInstallerOpenedBody": "The Android installer has been opened. Confirm the system prompt to complete the update.",
+  "updateOpenInstallerAgain": "Open installer again",
+  "updateWindowsNotice": "In-app installation is available on Android only. On Windows, download the latest release zip from the official GitHub Releases page, close the app, and extract it into the same folder.",
+  "updateOfficialReleasesLabel": "Official GitHub Releases",
+  "updateCheckAgain": "Check again",
+  "updateErrorNetwork": "Couldn't reach GitHub Releases. Check your connection and try again.",
+  "updateErrorRateLimited": "GitHub temporarily rate-limited update checks. Try again in a few minutes.",
+  "updateErrorInvalidRelease": "The release information from GitHub could not be verified.",
+  "updateErrorUntrustedUrl": "Blocked an untrusted download link or redirect.",
+  "updateErrorNoCompatibleAsset": "No compatible official APK was found for this device in the latest release.",
+  "updateErrorChecksumMissing": "The release is missing a SHA-256 checksum for this package, so the update was blocked.",
+  "updateErrorChecksumMalformed": "The release checksum file is malformed, so the update was blocked.",
+  "updateErrorChecksumMismatch": "The downloaded file failed SHA-256 verification and was deleted.",
+  "updateErrorSizeLimit": "The update file size exceeded safety limits and was rejected.",
+  "updateErrorStorage": "Couldn't write the update file to temporary storage. Check free space and try again.",
+  "updateErrorUnsupported": "In-app installation is not supported on this platform.",
+  "updateErrorPackageMismatch": "The downloaded APK does not match this app's package ID and was rejected.",
+  "updateErrorDowngrade": "The downloaded APK has an older build number than the installed app.",
+  "updateErrorInstallFailed": "Couldn't open the Android package installer on this device.",
+  "multiviewPinAudio": "Pin audio to this tile",
+  "@multiviewPinAudio": {
+    "description": "Split screen: keeps the sound on this tile whichever tile is selected (tile button, remote options, P key)."
+  },
+  "multiviewPinRelease": "Unpin audio",
+  "@multiviewPinRelease": {
+    "description": "Split screen: the sound follows the selected tile again."
+  },
+  "multiviewPinSet": "Audio pinned to tile {tile}",
+  "@multiviewPinSet": {
+    "description": "Split screen: message and remote hint while the sound is pinned to a tile.",
+    "placeholders": {
+      "tile": {
+        "type": "int"
+      }
+    }
+  },
+  "multiviewPinCleared": "Audio follows the selected tile",
+  "multiviewPinEnded": "The pinned tile stopped. Audio follows the selected tile.",
+  "multiviewPinBeside": "Open beside current",
+  "@multiviewPinBeside": {
+    "description": "Reminder prompt, third action: opens the reminded channel next to the live channel playing, in the split screen."
+  },
+  "multiviewPinBesideNote": "“Open beside current” keeps the channel you are watching, with its sound, and shows this one next to it.",
+  "multiviewPinBesideNoteChannel": "“Open beside current” keeps ⁨{channel}⁩ playing with its sound and shows this channel next to it.",
+  "@multiviewPinBesideNoteChannel": {
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "matchesTitle": "My matches",
+  "@matchesTitle": {
+    "description": "Guide: page listing guide programmes that name the user’s saved teams and competitions, from every source."
+  },
+  "matchesEditKeywords": "Teams & competitions",
+  "matchesEditKeywordsCount": "Teams & competitions ({count})",
+  "@matchesEditKeywordsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "matchesKeywordHint": "Team or competition name",
+  "matchesKeywordExample": "For example: Al Hilal, الاتحاد, Champions League",
+  "matchesKeywordRemove": "Remove ⁨{keyword}⁩",
+  "@matchesKeywordRemove": {
+    "placeholders": {
+      "keyword": {
+        "type": "String"
+      }
+    }
+  },
+  "matchesKeywordInvalid": "Enter a name of 2 to 60 characters.",
+  "matchesKeywordDuplicate": "That name is already in your list.",
+  "matchesKeywordFull": "You can save up to {count} names. Remove one first.",
+  "@matchesKeywordFull": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "matchesKeywordsEmpty": "No teams or competitions saved yet.",
+  "matchesLocalNote": "Saved on this device only (not synced to your account). Matches are found in the TV guide already downloaded for all your sources. Names are matched as they are written in the guide, so add both the Arabic and the English spelling if your guides use both.",
+  "matchesEmptyKeywords": "Add your favorite teams or competitions to see their matches from the TV guide of all your sources.",
+  "matchesNoGuide": "No TV guide has been downloaded yet. Refresh the guide, or add a guide URL in Settings.",
+  "matchesEmptyResults": "No matches found for your teams and competitions in this period.",
+  "matchesRangeWeek": "7 days",
+  "matchesChannelsCount": "{count, plural, =1{1 channel} other{{count} channels}}",
+  "@matchesChannelsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "matchesChooseChannel": "Choose a channel",
+  "matchesReminderNote": "Reminders alert only while the app is open.",
+  "matchesTruncated": "Only the soonest matches are shown. Use more specific names to narrow the list.",
+  "matchesReload": "Update list",
+  "matchesSearchFailed": "The TV guide could not be read."
 }

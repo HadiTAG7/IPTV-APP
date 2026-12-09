@@ -98,6 +98,204 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @companionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone remote'**
+  String get companionTitle;
+
+  /// No description provided for @companionNetworkNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Control this app from a phone on the same Wi-Fi. Pairing stays active while you browse or watch. Use a trusted network: local HTTP is not encrypted. Backgrounding or closing the app revokes access.'**
+  String get companionNetworkNotice;
+
+  /// No description provided for @companionScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan this QR code with your phone camera to browse lists, search, tune and control playback.'**
+  String get companionScan;
+
+  /// No description provided for @companionExpires.
+  ///
+  /// In en, this message translates to:
+  /// **'This pairing expires after two hours. Stop and enable again for a new code.'**
+  String get companionExpires;
+
+  /// No description provided for @companionCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy pairing link'**
+  String get companionCopy;
+
+  /// No description provided for @companionDisable.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop phone access'**
+  String get companionDisable;
+
+  /// No description provided for @companionEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable phone remote'**
+  String get companionEnable;
+
+  /// No description provided for @companionDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback receivers'**
+  String get companionDevices;
+
+  /// No description provided for @companionHandoffNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN only: both apps must stay open on the same network, signed in to the same account with the subscription synced. Internet is needed to verify the account. The receiver must accept; playback then stops here before starting there. Live TV, movies and episodes are supported; catch-up is not.'**
+  String get companionHandoffNotice;
+
+  /// No description provided for @companionAddDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Add receiver'**
+  String get companionAddDevice;
+
+  /// No description provided for @companionNoDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'No receiver added for this session.'**
+  String get companionNoDevices;
+
+  /// No description provided for @companionRemoveDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove receiver'**
+  String get companionRemoveDevice;
+
+  /// No description provided for @companionPairInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'On the receiving device, open Phone remote and enable it. Copy its full pairing link and paste it here. No camera scanning inside this app is required. Links are kept only for this app session.'**
+  String get companionPairInstructions;
+
+  /// No description provided for @companionPairLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiver pairing link'**
+  String get companionPairLink;
+
+  /// No description provided for @companionSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send playback to device'**
+  String get companionSend;
+
+  /// No description provided for @companionWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the other device to accept and start…'**
+  String get companionWaiting;
+
+  /// No description provided for @companionSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback request sent. Check the receiving device.'**
+  String get companionSent;
+
+  /// No description provided for @companionAcceptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive playback?'**
+  String get companionAcceptTitle;
+
+  /// No description provided for @companionAcceptMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'A device verified on your account wants to play this item here. Your current playback will be replaced. This request expires shortly.'**
+  String get companionAcceptMessage;
+
+  /// No description provided for @companionAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept playback'**
+  String get companionAccept;
+
+  /// No description provided for @companionAccountRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to the same account on both devices and sync the subscription before sending.'**
+  String get companionAccountRequired;
+
+  /// No description provided for @companionDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'The receiver declined or did not accept in time. Playback here was kept running.'**
+  String get companionDeclined;
+
+  /// No description provided for @companionMissingItem.
+  ///
+  /// In en, this message translates to:
+  /// **'This item is unavailable on the receiver. Sync its catalog and retry. Catch-up handoff is not supported.'**
+  String get companionMissingItem;
+
+  /// No description provided for @companionConnections.
+  ///
+  /// In en, this message translates to:
+  /// **'The receiver has no free subscription connection. Close another stream there and retry.'**
+  String get companionConnections;
+
+  /// No description provided for @companionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the request. Check the network, account and pairing link. If playback here has stopped, check the receiver before manually starting again to avoid using two connections.'**
+  String get companionFailed;
+
+  /// No description provided for @alternativesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel alternatives'**
+  String get alternativesTitle;
+
+  /// No description provided for @alternativesHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested matching feeds from your subscriptions. Programmes, language and delay may differ.'**
+  String get alternativesHelp;
+
+  /// No description provided for @alternativesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching alternatives in the downloaded channel catalogues.'**
+  String get alternativesEmpty;
+
+  /// No description provided for @pictureTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust this channel\'s picture'**
+  String get pictureTitle;
+
+  /// No description provided for @pictureHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'If colours look washed out or too bright, try the other video output. Keep it only if the picture improves; it reverts after 15 seconds. Saved on this device only.'**
+  String get pictureHelp;
+
+  /// No description provided for @pictureTryChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Try other output for this channel'**
+  String get pictureTryChannel;
+
+  /// No description provided for @pictureTryDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Try other output for this device'**
+  String get pictureTryDevice;
+
+  /// No description provided for @pictureResetChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Use device default for this channel'**
+  String get pictureResetChannel;
+
   /// App name shown in the launcher, title bar and About.
   ///
   /// In en, this message translates to:
@@ -3277,6 +3475,438 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add at least one channel before saving.'**
   String get multiviewLayoutEmpty;
+
+  /// No description provided for @updateCheckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates'**
+  String get updateCheckTitle;
+
+  /// No description provided for @updateDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'App update'**
+  String get updateDialogTitle;
+
+  /// No description provided for @updateChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking for updates…'**
+  String get updateChecking;
+
+  /// No description provided for @updateUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'You are using the latest official version.'**
+  String get updateUpToDate;
+
+  /// Short badge shown on the Check for updates row in Settings when a newer official release is found. {version} is wrapped in U+2068/U+2069.
+  ///
+  /// In en, this message translates to:
+  /// **'Update available: ⁨{version}⁩'**
+  String updateAvailableBadge(String version);
+
+  /// No description provided for @updateCurrentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Current version: ⁨{version}⁩'**
+  String updateCurrentVersion(String version);
+
+  /// No description provided for @updateLatestVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest version: ⁨{version}⁩'**
+  String updateLatestVersion(String version);
+
+  /// No description provided for @updateReleaseNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s new'**
+  String get updateReleaseNotes;
+
+  /// No description provided for @updateNoReleaseNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'No release notes provided.'**
+  String get updateNoReleaseNotes;
+
+  /// No description provided for @updatePackageInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Package: ⁨{file}⁩ (⁨{size}⁩)'**
+  String updatePackageInfo(String file, String size);
+
+  /// No description provided for @updateDownloadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Download update'**
+  String get updateDownloadAction;
+
+  /// No description provided for @updateDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading update…'**
+  String get updateDownloading;
+
+  /// No description provided for @updateDownloadProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'⁨{received}⁩ / ⁨{total}⁩'**
+  String updateDownloadProgress(String received, String total);
+
+  /// No description provided for @updateDownloadCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Download cancelled.'**
+  String get updateDownloadCancelled;
+
+  /// No description provided for @updateVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying SHA-256 checksum…'**
+  String get updateVerifying;
+
+  /// No description provided for @updateReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update verified and ready to install'**
+  String get updateReadyTitle;
+
+  /// No description provided for @updateReadyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The official package checksum matched. Confirm below to open the Android installer. Your sources, lists, favorites and watch progress stay untouched.'**
+  String get updateReadyBody;
+
+  /// No description provided for @updateInstallAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Install update'**
+  String get updateInstallAction;
+
+  /// No description provided for @updatePermissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow installing updates'**
+  String get updatePermissionTitle;
+
+  /// No description provided for @updatePermissionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Android requires permission to install updates from this app. Open Settings, allow installs from this source, then return here to confirm installation.'**
+  String get updatePermissionBody;
+
+  /// No description provided for @updatePermissionSettingsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get updatePermissionSettingsAction;
+
+  /// No description provided for @updatePermissionSettingsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the permission screen automatically. Enable “Install unknown apps” for this app in your device Settings, then press Install update.'**
+  String get updatePermissionSettingsUnavailable;
+
+  /// No description provided for @updatePermissionGrantedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission granted. Press Install update to open the Android installer.'**
+  String get updatePermissionGrantedNote;
+
+  /// No description provided for @updateLaunchingInstaller.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening Android installer…'**
+  String get updateLaunchingInstaller;
+
+  /// No description provided for @updateInstallerOpenedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The Android installer has been opened. Confirm the system prompt to complete the update.'**
+  String get updateInstallerOpenedBody;
+
+  /// No description provided for @updateOpenInstallerAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Open installer again'**
+  String get updateOpenInstallerAgain;
+
+  /// No description provided for @updateWindowsNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'In-app installation is available on Android only. On Windows, download the latest release zip from the official GitHub Releases page, close the app, and extract it into the same folder.'**
+  String get updateWindowsNotice;
+
+  /// No description provided for @updateOfficialReleasesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Official GitHub Releases'**
+  String get updateOfficialReleasesLabel;
+
+  /// No description provided for @updateCheckAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get updateCheckAgain;
+
+  /// No description provided for @updateErrorNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach GitHub Releases. Check your connection and try again.'**
+  String get updateErrorNetwork;
+
+  /// No description provided for @updateErrorRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub temporarily rate-limited update checks. Try again in a few minutes.'**
+  String get updateErrorRateLimited;
+
+  /// No description provided for @updateErrorInvalidRelease.
+  ///
+  /// In en, this message translates to:
+  /// **'The release information from GitHub could not be verified.'**
+  String get updateErrorInvalidRelease;
+
+  /// No description provided for @updateErrorUntrustedUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked an untrusted download link or redirect.'**
+  String get updateErrorUntrustedUrl;
+
+  /// No description provided for @updateErrorNoCompatibleAsset.
+  ///
+  /// In en, this message translates to:
+  /// **'No compatible official APK was found for this device in the latest release.'**
+  String get updateErrorNoCompatibleAsset;
+
+  /// No description provided for @updateErrorChecksumMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The release is missing a SHA-256 checksum for this package, so the update was blocked.'**
+  String get updateErrorChecksumMissing;
+
+  /// No description provided for @updateErrorChecksumMalformed.
+  ///
+  /// In en, this message translates to:
+  /// **'The release checksum file is malformed, so the update was blocked.'**
+  String get updateErrorChecksumMalformed;
+
+  /// No description provided for @updateErrorChecksumMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The downloaded file failed SHA-256 verification and was deleted.'**
+  String get updateErrorChecksumMismatch;
+
+  /// No description provided for @updateErrorSizeLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'The update file size exceeded safety limits and was rejected.'**
+  String get updateErrorSizeLimit;
+
+  /// No description provided for @updateErrorStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t write the update file to temporary storage. Check free space and try again.'**
+  String get updateErrorStorage;
+
+  /// No description provided for @updateErrorUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'In-app installation is not supported on this platform.'**
+  String get updateErrorUnsupported;
+
+  /// No description provided for @updateErrorPackageMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The downloaded APK does not match this app\'s package ID and was rejected.'**
+  String get updateErrorPackageMismatch;
+
+  /// No description provided for @updateErrorDowngrade.
+  ///
+  /// In en, this message translates to:
+  /// **'The downloaded APK has an older build number than the installed app.'**
+  String get updateErrorDowngrade;
+
+  /// No description provided for @updateErrorInstallFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the Android package installer on this device.'**
+  String get updateErrorInstallFailed;
+
+  /// Split screen: keeps the sound on this tile whichever tile is selected (tile button, remote options, P key).
+  ///
+  /// In en, this message translates to:
+  /// **'Pin audio to this tile'**
+  String get multiviewPinAudio;
+
+  /// Split screen: the sound follows the selected tile again.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin audio'**
+  String get multiviewPinRelease;
+
+  /// Split screen: message and remote hint while the sound is pinned to a tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio pinned to tile {tile}'**
+  String multiviewPinSet(int tile);
+
+  /// No description provided for @multiviewPinCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio follows the selected tile'**
+  String get multiviewPinCleared;
+
+  /// No description provided for @multiviewPinEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'The pinned tile stopped. Audio follows the selected tile.'**
+  String get multiviewPinEnded;
+
+  /// Reminder prompt, third action: opens the reminded channel next to the live channel playing, in the split screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open beside current'**
+  String get multiviewPinBeside;
+
+  /// No description provided for @multiviewPinBesideNote.
+  ///
+  /// In en, this message translates to:
+  /// **'“Open beside current” keeps the channel you are watching, with its sound, and shows this one next to it.'**
+  String get multiviewPinBesideNote;
+
+  /// No description provided for @multiviewPinBesideNoteChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'“Open beside current” keeps ⁨{channel}⁩ playing with its sound and shows this channel next to it.'**
+  String multiviewPinBesideNoteChannel(String channel);
+
+  /// Guide: page listing guide programmes that name the user’s saved teams and competitions, from every source.
+  ///
+  /// In en, this message translates to:
+  /// **'My matches'**
+  String get matchesTitle;
+
+  /// No description provided for @matchesEditKeywords.
+  ///
+  /// In en, this message translates to:
+  /// **'Teams & competitions'**
+  String get matchesEditKeywords;
+
+  /// No description provided for @matchesEditKeywordsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Teams & competitions ({count})'**
+  String matchesEditKeywordsCount(int count);
+
+  /// No description provided for @matchesKeywordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Team or competition name'**
+  String get matchesKeywordHint;
+
+  /// No description provided for @matchesKeywordExample.
+  ///
+  /// In en, this message translates to:
+  /// **'For example: Al Hilal, الاتحاد, Champions League'**
+  String get matchesKeywordExample;
+
+  /// No description provided for @matchesKeywordRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove ⁨{keyword}⁩'**
+  String matchesKeywordRemove(String keyword);
+
+  /// No description provided for @matchesKeywordInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name of 2 to 60 characters.'**
+  String get matchesKeywordInvalid;
+
+  /// No description provided for @matchesKeywordDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'That name is already in your list.'**
+  String get matchesKeywordDuplicate;
+
+  /// No description provided for @matchesKeywordFull.
+  ///
+  /// In en, this message translates to:
+  /// **'You can save up to {count} names. Remove one first.'**
+  String matchesKeywordFull(int count);
+
+  /// No description provided for @matchesKeywordsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No teams or competitions saved yet.'**
+  String get matchesKeywordsEmpty;
+
+  /// No description provided for @matchesLocalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device only (not synced to your account). Matches are found in the TV guide already downloaded for all your sources. Names are matched as they are written in the guide, so add both the Arabic and the English spelling if your guides use both.'**
+  String get matchesLocalNote;
+
+  /// No description provided for @matchesEmptyKeywords.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your favorite teams or competitions to see their matches from the TV guide of all your sources.'**
+  String get matchesEmptyKeywords;
+
+  /// No description provided for @matchesNoGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'No TV guide has been downloaded yet. Refresh the guide, or add a guide URL in Settings.'**
+  String get matchesNoGuide;
+
+  /// No description provided for @matchesEmptyResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches found for your teams and competitions in this period.'**
+  String get matchesEmptyResults;
+
+  /// No description provided for @matchesRangeWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'7 days'**
+  String get matchesRangeWeek;
+
+  /// No description provided for @matchesChannelsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 channel} other{{count} channels}}'**
+  String matchesChannelsCount(int count);
+
+  /// No description provided for @matchesChooseChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a channel'**
+  String get matchesChooseChannel;
+
+  /// No description provided for @matchesReminderNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders alert only while the app is open.'**
+  String get matchesReminderNote;
+
+  /// No description provided for @matchesTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the soonest matches are shown. Use more specific names to narrow the list.'**
+  String get matchesTruncated;
+
+  /// No description provided for @matchesReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Update list'**
+  String get matchesReload;
+
+  /// No description provided for @matchesSearchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The TV guide could not be read.'**
+  String get matchesSearchFailed;
 }
 
 class _AppLocalizationsDelegate

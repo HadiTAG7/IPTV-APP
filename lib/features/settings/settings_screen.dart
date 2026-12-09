@@ -21,6 +21,9 @@ import '../../theme/tokens.dart';
 import '../../tv/focus_watchdog.dart';
 import '../../tv/tv_focusable.dart';
 import '../help/licenses_page.dart';
+import '../updates/update_controller.dart';
+import '../updates/update_dialog.dart';
+import '../updates/update_models.dart';
 import 'providers.dart';
 import 'settings_dialogs.dart';
 import 'settings_format.dart';
@@ -233,6 +236,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final source = ref.watch(activeSourceProvider);
     final version = ref.watch(appVersionProvider).value;
     final account = ref.watch(accountViewProvider).value;
+    final updateState = ref.watch(updateControllerProvider);
     final engines = [
       EngineSetting.auto,
       if (android) EngineSetting.exo,
@@ -456,6 +460,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         icon: Icons.info_outline,
         title: l10n.appTitle,
         value: version == null ? null : l10n.settingsVersion(version),
+      ),
+      SettingsTile(
+        key: const ValueKey('settings-updates'),
+        large: large,
+        icon: Icons.system_update_alt,
+        title: l10n.updateCheckTitle,
+        value: _updateValue(l10n, updateState),
+        onSelect: () => unawaited(showUpdateDialog(context)),
       ),
       SettingsTile(
         key: const ValueKey('settings-licenses'),
@@ -739,6 +751,22 @@ String? _accountValue(AppLocalizations l10n, AccountView? view) =>
 bool _accountStopped(AccountView? view) {
   final error = view?.error;
   return view?.email != null && error != null && !accountErrorPasses(error);
+}
+
+String? _updateValue(AppLocalizations l10n, UpdateState state) {
+  final release = state.release;
+  return switch (state.phase) {
+    UpdatePhase.checking => l10n.updateChecking,
+    UpdatePhase.available ||
+    UpdatePhase.downloading ||
+    UpdatePhase.verifying ||
+    UpdatePhase.readyToInstall ||
+    UpdatePhase.permissionRequired ||
+    UpdatePhase.launchingInstaller ||
+    UpdatePhase.installerOpened when release != null =>
+      l10n.updateAvailableBadge(release.version.canonical),
+    _ => null,
+  };
 }
 
 String _localeLabel(AppLocalizations l10n, AppLocaleSetting v) => switch (v) {

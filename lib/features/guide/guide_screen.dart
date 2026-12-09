@@ -11,6 +11,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../sources/models.dart';
 import '../../sources/source_repository.dart';
 import '../../theme/tokens.dart';
+import '../../tv/tv_focusable.dart';
 import '../../widgets/states.dart';
 import 'guide_data.dart';
 import 'guide_format.dart';
@@ -19,6 +20,7 @@ import 'guide_phone.dart';
 import 'guide_reminders.dart';
 import 'guide_search.dart';
 import 'guide_widgets.dart';
+import 'matches_page.dart';
 import 'providers.dart';
 
 /// The TV guide of the active source.
@@ -33,6 +35,8 @@ import 'providers.dart';
 ///   ([GuidePhoneList]); a channel opens its day schedule.
 /// * Without any guide data: how to add a guide URL, with Refresh and a
 ///   way to Settings.
+/// * Both headers always offer "My matches" ([GuideMatchesPage]): it reads
+///   the guide of every source, so it does not depend on this one's.
 ///
 /// Renders body content only; the home shells provide the chrome. Keeps
 /// [epgAutoRefreshProvider] alive while it exists.
@@ -275,6 +279,7 @@ class _GuidePageState extends ConsumerState<_GuidePage> {
     void openSearch() => unawaited(openGuideSearch(context, source: source));
     void openReminders() =>
         unawaited(showGuideRemindersDialog(context, sourceId: id));
+    void openMatches() => unawaited(openGuideMatches(context));
     final Widget page;
     if (large) {
       page = MediaQuery.withClampedTextScaling(
@@ -294,6 +299,7 @@ class _GuidePageState extends ConsumerState<_GuidePage> {
                 onRefresh: refresh,
                 onSearch: openSearch,
                 onReminders: openReminders,
+                onMatches: openMatches,
               ),
             ),
             const SizedBox(height: Spacing.sm),
@@ -315,6 +321,7 @@ class _GuidePageState extends ConsumerState<_GuidePage> {
             onRefresh: refresh,
             onSearch: openSearch,
             onReminders: openReminders,
+            onMatches: openMatches,
           ),
           _FilterChips(options: options, current: filter, onSelect: select),
           Expanded(
@@ -339,6 +346,7 @@ class _TvHeader extends StatelessWidget {
     required this.onRefresh,
     required this.onSearch,
     required this.onReminders,
+    required this.onMatches,
   });
 
   final DateTime? updatedAt;
@@ -350,9 +358,24 @@ class _TvHeader extends StatelessWidget {
   final VoidCallback onRefresh;
   final VoidCallback onSearch;
   final VoidCallback onReminders;
+  final VoidCallback onMatches;
+
+  /// Below this width "My matches" is an icon: a TV screen has no room for
+  /// a fifth label next to a long filter name.
+  static const _labelsWidth = 900.0;
+
+  /// The icon-only "My matches" and the gap before it.
+  static const _compactMatchesWidth = _MatchesIconButton.width + Spacing.sm;
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          _row(context, compact: constraints.maxWidth < _labelsWidth),
+    );
+  }
+
+  Widget _row(BuildContext context, {required bool compact}) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context).textTheme;
     final updated = updatedAt;
@@ -376,7 +399,9 @@ class _TvHeader extends StatelessWidget {
           key: const ValueKey('guide-filter'),
           icon: Icons.filter_list,
           label: filterLabel,
-          maxLabelWidth: 140,
+          // The compact "My matches" takes its width from the filter's
+          // longest label, so the row is never wider than it was.
+          maxLabelWidth: compact ? 140 - _compactMatchesWidth : 140,
           onSelect: onFilter,
         ),
         const SizedBox(width: Spacing.sm),
@@ -412,7 +437,62 @@ class _TvHeader extends StatelessWidget {
             onSelect: onReminders,
           ),
         ],
+        const SizedBox(width: Spacing.sm),
+        // Last, so the buttons before it keep their places.
+        if (compact)
+          _MatchesIconButton(
+            key: const ValueKey('guide-matches'),
+            label: l10n.matchesTitle,
+            onSelect: onMatches,
+          )
+        else
+          GuideHeaderButton(
+            key: const ValueKey('guide-matches'),
+            icon: Icons.sports_soccer,
+            label: l10n.matchesTitle,
+            maxLabelWidth: 110,
+            onSelect: onMatches,
+          ),
       ],
+    );
+  }
+}
+
+/// "My matches" without its label, for a narrow header.
+class _MatchesIconButton extends StatelessWidget {
+  const _MatchesIconButton({
+    super.key,
+    required this.label,
+    required this.onSelect,
+  });
+
+  final String label;
+  final VoidCallback onSelect;
+
+  static const width = 40.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return TvFocusable(
+      focusScale: 1.04,
+      semanticLabel: label,
+      onSelect: onSelect,
+      child: Tooltip(
+        message: label,
+        child: Container(
+          width: width,
+          height: 32,
+          decoration: const BoxDecoration(
+            color: AppColors.surfaceHigh,
+            borderRadius: Radii.mdAll,
+          ),
+          child: const Icon(
+            Icons.sports_soccer,
+            size: 18,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -426,6 +506,7 @@ class _PhoneHeader extends StatelessWidget {
     required this.onRefresh,
     required this.onSearch,
     required this.onReminders,
+    required this.onMatches,
   });
 
   final DateTime? updatedAt;
@@ -435,6 +516,7 @@ class _PhoneHeader extends StatelessWidget {
   final VoidCallback onRefresh;
   final VoidCallback onSearch;
   final VoidCallback onReminders;
+  final VoidCallback onMatches;
 
   @override
   Widget build(BuildContext context) {
@@ -465,6 +547,12 @@ class _PhoneHeader extends StatelessWidget {
                   ),
               ],
             ),
+          ),
+          IconButton(
+            key: const ValueKey('guide-matches'),
+            tooltip: l10n.matchesTitle,
+            onPressed: onMatches,
+            icon: const Icon(Icons.sports_soccer),
           ),
           if (showSearch)
             IconButton(

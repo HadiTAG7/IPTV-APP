@@ -10,6 +10,119 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get companionTitle => 'ريموت الجوال';
+
+  @override
+  String get companionNetworkNotice =>
+      'تحكم بالتطبيق من جوال على شبكة واي فاي نفسها. يبقى الاقتران نشطًا أثناء التصفح والمشاهدة. استخدم شبكة موثوقة؛ اتصال HTTP المحلي غير مشفر. وضع التطبيق في الخلفية أو إغلاقه يلغي الوصول.';
+
+  @override
+  String get companionScan =>
+      'امسح الرمز بكاميرا الجوال لتصفح القوائم والبحث وتغيير القناة والتحكم بالتشغيل.';
+
+  @override
+  String get companionExpires =>
+      'ينتهي الاقتران بعد ساعتين. أوقف الوصول ثم فعّله للحصول على رمز جديد.';
+
+  @override
+  String get companionCopy => 'نسخ رابط الاقتران';
+
+  @override
+  String get companionDisable => 'إيقاف وصول الجوال';
+
+  @override
+  String get companionEnable => 'تفعيل ريموت الجوال';
+
+  @override
+  String get companionDevices => 'أجهزة استقبال التشغيل';
+
+  @override
+  String get companionHandoffNotice =>
+      'على الشبكة المحلية فقط: يجب إبقاء التطبيقين مفتوحين على الشبكة نفسها، وتسجيل الدخول بالحساب نفسه ومزامنة الاشتراك. يلزم الإنترنت للتحقق من الحساب. يوافق الجهاز المستقبِل أولًا، ثم يتوقف التشغيل هنا قبل أن يبدأ هناك. يدعم البث المباشر والأفلام والحلقات، ولا يدعم الأرشيف.';
+
+  @override
+  String get companionAddDevice => 'إضافة جهاز مستقبِل';
+
+  @override
+  String get companionNoDevices => 'لم تتم إضافة جهاز مستقبِل لهذه الجلسة.';
+
+  @override
+  String get companionRemoveDevice => 'إزالة الجهاز';
+
+  @override
+  String get companionPairInstructions =>
+      'افتح «ريموت الجوال» على الجهاز المستقبِل وفعّله، ثم انسخ رابط الاقتران كاملًا والصقه هنا. لا يلزم مسح بالكاميرا داخل التطبيق. تُحفظ الروابط لجلسة التطبيق الحالية فقط.';
+
+  @override
+  String get companionPairLink => 'رابط اقتران الجهاز المستقبِل';
+
+  @override
+  String get companionSend => 'نقل التشغيل إلى جهاز';
+
+  @override
+  String get companionWaiting => 'بانتظار موافقة الجهاز الآخر وبدء التشغيل…';
+
+  @override
+  String get companionSent => 'أُرسل طلب التشغيل. تحقق من الجهاز المستقبِل.';
+
+  @override
+  String get companionAcceptTitle => 'استقبال التشغيل؟';
+
+  @override
+  String get companionAcceptMessage =>
+      'يريد جهاز تم التحقق من استخدامه حسابك تشغيل هذا المحتوى هنا. سيستبدل التشغيل الحالي. تنتهي صلاحية الطلب قريبًا.';
+
+  @override
+  String get companionAccept => 'قبول التشغيل';
+
+  @override
+  String get companionAccountRequired =>
+      'سجّل الدخول بالحساب نفسه على الجهازين وزامن الاشتراك قبل النقل.';
+
+  @override
+  String get companionDeclined =>
+      'رُفض الطلب أو لم يُقبل في الوقت المحدد. استمر التشغيل هنا.';
+
+  @override
+  String get companionMissingItem =>
+      'المحتوى غير متاح على الجهاز المستقبِل. زامن فهرسه وأعد المحاولة. نقل تشغيل الأرشيف غير مدعوم.';
+
+  @override
+  String get companionConnections =>
+      'لا يوجد اتصال اشتراك متاح على الجهاز المستقبِل. أغلق بثًا آخر هناك وأعد المحاولة.';
+
+  @override
+  String get companionFailed =>
+      'تعذر إكمال الطلب. تحقق من الشبكة والحساب ورابط الاقتران. إذا توقف التشغيل هنا، تحقق من الجهاز المستقبِل قبل إعادة التشغيل يدويًا لتجنب استخدام اتصالين.';
+
+  @override
+  String get alternativesTitle => 'بدائل القناة';
+
+  @override
+  String get alternativesHelp =>
+      'نسخ مقترحة من اشتراكاتك. قد يختلف البرنامج واللغة وتأخير البث.';
+
+  @override
+  String get alternativesEmpty =>
+      'لا توجد بدائل مطابقة في فهارس القنوات المحمّلة.';
+
+  @override
+  String get pictureTitle => 'ضبط صورة هذه القناة';
+
+  @override
+  String get pictureHelp =>
+      'إذا كانت الألوان باهتة أو فاقعة، جرّب مخرج الفيديو الآخر. احتفظ به إذا تحسّنت الصورة؛ يرجع تلقائيًا خلال 15 ثانية. يُحفظ على هذا الجهاز فقط.';
+
+  @override
+  String get pictureTryChannel => 'جرّب المخرج الآخر لهذه القناة';
+
+  @override
+  String get pictureTryDevice => 'جرّب المخرج الآخر لهذا الجهاز';
+
+  @override
+  String get pictureResetChannel => 'استخدم إعداد الجهاز لهذه القناة';
+
+  @override
   String get appTitle => 'مشغّل IPTV';
 
   @override
@@ -1992,4 +2105,280 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get multiviewLayoutEmpty => 'أضف قناة واحدة على الأقل قبل الحفظ.';
+
+  @override
+  String get updateCheckTitle => 'التحقق من التحديثات';
+
+  @override
+  String get updateDialogTitle => 'تحديث التطبيق';
+
+  @override
+  String get updateChecking => 'جارٍ التحقق من التحديثات…';
+
+  @override
+  String get updateUpToDate => 'أنت تستخدم أحدث إصدار رسمي.';
+
+  @override
+  String updateAvailableBadge(String version) {
+    return 'يتوفر تحديث: ⁨$version⁩';
+  }
+
+  @override
+  String updateCurrentVersion(String version) {
+    return 'الإصدار الحالي: ⁨$version⁩';
+  }
+
+  @override
+  String updateLatestVersion(String version) {
+    return 'أحدث إصدار: ⁨$version⁩';
+  }
+
+  @override
+  String get updateReleaseNotes => 'الجديد في هذا الإصدار';
+
+  @override
+  String get updateNoReleaseNotes => 'لا توجد ملاحظات لهذا الإصدار.';
+
+  @override
+  String updatePackageInfo(String file, String size) {
+    return 'الحزمة: ⁨$file⁩ (⁨$size⁩)';
+  }
+
+  @override
+  String get updateDownloadAction => 'تنزيل التحديث';
+
+  @override
+  String get updateDownloading => 'جارٍ تنزيل التحديث…';
+
+  @override
+  String updateDownloadProgress(String received, String total) {
+    return '⁨$received⁩ / ⁨$total⁩';
+  }
+
+  @override
+  String get updateDownloadCancelled => 'تم إلغاء التنزيل.';
+
+  @override
+  String get updateVerifying => 'جارٍ التحقق من بصمة SHA-256…';
+
+  @override
+  String get updateReadyTitle => 'تم التحقق من التحديث وهو جاهز للتثبيت';
+
+  @override
+  String get updateReadyBody =>
+      'تطابقت بصمة الحزمة الرسمية. أكّد أدناه لفتح مثبّت Android. ستبقى مصادرك وقوائمك ومفضلتك وتقدّم المشاهدة كما هي.';
+
+  @override
+  String get updateInstallAction => 'تثبيت التحديث';
+
+  @override
+  String get updatePermissionTitle => 'السماح بتثبيت التحديثات';
+
+  @override
+  String get updatePermissionBody =>
+      'يتطلب Android الإذن بتثبيت التحديثات من هذا التطبيق. افتح الإعدادات واسمح بالتثبيت من هذا المصدر، ثم عُد إلى هنا لتأكيد التثبيت.';
+
+  @override
+  String get updatePermissionSettingsAction => 'فتح الإعدادات';
+
+  @override
+  String get updatePermissionSettingsUnavailable =>
+      'تعذّر فتح شاشة الإذن تلقائيًا. فعّل «تثبيت التطبيقات غير المعروفة» لهذا التطبيق من إعدادات الجهاز، ثم اضغط تثبيت التحديث.';
+
+  @override
+  String get updatePermissionGrantedNote =>
+      'تم منح الإذن. اضغط تثبيت التحديث لفتح مثبّت Android.';
+
+  @override
+  String get updateLaunchingInstaller => 'جارٍ فتح مثبّت Android…';
+
+  @override
+  String get updateInstallerOpenedBody =>
+      'تم فتح مثبّت Android. أكّد نافذة النظام لإكمال التحديث.';
+
+  @override
+  String get updateOpenInstallerAgain => 'فتح المثبّت مجددًا';
+
+  @override
+  String get updateWindowsNotice =>
+      'التثبيت المباشر داخل التطبيق متاح على Android فقط. على Windows، نزّل أحدث ملف مضغوط من صفحة إصدارات GitHub الرسمية، وأغلق التطبيق، ثم فكّ ضغطه في المجلد نفسه.';
+
+  @override
+  String get updateOfficialReleasesLabel => 'إصدارات GitHub الرسمية';
+
+  @override
+  String get updateCheckAgain => 'التحقق مجددًا';
+
+  @override
+  String get updateErrorNetwork =>
+      'تعذّر الوصول إلى إصدارات GitHub. تحقق من الاتصال وحاول مجددًا.';
+
+  @override
+  String get updateErrorRateLimited =>
+      'قيّد GitHub طلبات التحقق مؤقتًا. حاول مجددًا بعد بضع دقائق.';
+
+  @override
+  String get updateErrorInvalidRelease =>
+      'تعذّر التحقق من بيانات الإصدار من GitHub.';
+
+  @override
+  String get updateErrorUntrustedUrl =>
+      'تم حظر رابط تنزيل أو إعادة توجيه غير موثوق.';
+
+  @override
+  String get updateErrorNoCompatibleAsset =>
+      'لم يُعثر على ملف APK رسمي متوافق مع هذا الجهاز في أحدث إصدار.';
+
+  @override
+  String get updateErrorChecksumMissing =>
+      'الإصدار يفتقد بصمة SHA-256 لهذه الحزمة، لذلك تم إيقاف التحديث.';
+
+  @override
+  String get updateErrorChecksumMalformed =>
+      'ملف التحقق من البصمات تالف، لذلك تم إيقاف التحديث.';
+
+  @override
+  String get updateErrorChecksumMismatch =>
+      'فشل التحقق من بصمة SHA-256 للملف المنزّل وتم حذفه.';
+
+  @override
+  String get updateErrorSizeLimit =>
+      'تجاوز حجم ملف التحديث الحد المسموح به وتم رفضه.';
+
+  @override
+  String get updateErrorStorage =>
+      'تعذّر حفظ ملف التحديث في التخزين المؤقت. تحقق من المساحة الفارغة وحاول مجددًا.';
+
+  @override
+  String get updateErrorUnsupported =>
+      'التثبيت داخل التطبيق غير مدعوم على هذا النظام.';
+
+  @override
+  String get updateErrorPackageMismatch =>
+      'ملف APK المنزّل لا يطابق معرّف هذا التطبيق وتم رفضه.';
+
+  @override
+  String get updateErrorDowngrade =>
+      'رقم بناء ملف APK المنزّل أقدم من الإصدار المثبّت حاليًا.';
+
+  @override
+  String get updateErrorInstallFailed =>
+      'تعذّر فتح مثبّت حزم Android على هذا الجهاز.';
+
+  @override
+  String get multiviewPinAudio => 'تثبيت الصوت على هذه الخانة';
+
+  @override
+  String get multiviewPinRelease => 'إلغاء تثبيت الصوت';
+
+  @override
+  String multiviewPinSet(int tile) {
+    return 'الصوت مثبّت على الخانة $tile';
+  }
+
+  @override
+  String get multiviewPinCleared => 'الصوت يتبع الخانة المحددة';
+
+  @override
+  String get multiviewPinEnded =>
+      'توقفت الخانة المثبّتة. الصوت يتبع الخانة المحددة.';
+
+  @override
+  String get multiviewPinBeside => 'فتح بجانب القناة الحالية';
+
+  @override
+  String get multiviewPinBesideNote =>
+      '«فتح بجانب القناة الحالية» يُبقي القناة التي تشاهدها مع صوتها ويعرض هذه القناة بجانبها.';
+
+  @override
+  String multiviewPinBesideNoteChannel(String channel) {
+    return '«فتح بجانب القناة الحالية» يُبقي ⁨$channel⁩ تعمل مع صوتها ويعرض هذه القناة بجانبها.';
+  }
+
+  @override
+  String get matchesTitle => 'مبارياتي';
+
+  @override
+  String get matchesEditKeywords => 'الفرق والبطولات';
+
+  @override
+  String matchesEditKeywordsCount(int count) {
+    return 'الفرق والبطولات ($count)';
+  }
+
+  @override
+  String get matchesKeywordHint => 'اسم فريق أو بطولة';
+
+  @override
+  String get matchesKeywordExample =>
+      'مثال: الهلال، Al Ittihad، دوري أبطال آسيا';
+
+  @override
+  String matchesKeywordRemove(String keyword) {
+    return 'إزالة ⁨$keyword⁩';
+  }
+
+  @override
+  String get matchesKeywordInvalid => 'أدخل اسمًا من حرفين إلى 60 حرفًا.';
+
+  @override
+  String get matchesKeywordDuplicate => 'هذا الاسم موجود في قائمتك.';
+
+  @override
+  String matchesKeywordFull(int count) {
+    return 'يمكنك حفظ $count اسمًا كحد أقصى. أزل اسمًا أولًا.';
+  }
+
+  @override
+  String get matchesKeywordsEmpty => 'لم تُحفظ أي فرق أو بطولات بعد.';
+
+  @override
+  String get matchesLocalNote =>
+      'تُحفظ على هذا الجهاز فقط (لا تُزامَن مع حسابك). يُبحث عن المباريات في دليل البرامج المنزَّل لكل مصادرك. تُطابَق الأسماء كما هي مكتوبة في الدليل، فأضف الاسم بالعربية والإنجليزية إن كانت أدلتك تستخدم اللغتين.';
+
+  @override
+  String get matchesEmptyKeywords =>
+      'أضف فرقك أو بطولاتك المفضلة لعرض مبارياتها من دليل البرامج لكل مصادرك.';
+
+  @override
+  String get matchesNoGuide =>
+      'لم يُنزَّل دليل البرامج بعد. حدّث الدليل أو أضف رابط دليل من الإعدادات.';
+
+  @override
+  String get matchesEmptyResults =>
+      'لا توجد مباريات لفرقك وبطولاتك في هذه الفترة.';
+
+  @override
+  String get matchesRangeWeek => '7 أيام';
+
+  @override
+  String matchesChannelsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count قناة',
+      many: '$count قناة',
+      few: '$count قنوات',
+      two: 'قناتان',
+      one: 'قناة واحدة',
+      zero: 'لا توجد قنوات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get matchesChooseChannel => 'اختر قناة';
+
+  @override
+  String get matchesReminderNote => 'التذكيرات تنبّهك فقط والتطبيق مفتوح.';
+
+  @override
+  String get matchesTruncated =>
+      'تُعرض أقرب المباريات فقط. استخدم أسماء أكثر تحديدًا لتقليص القائمة.';
+
+  @override
+  String get matchesReload => 'تحديث القائمة';
+
+  @override
+  String get matchesSearchFailed => 'تعذّرت قراءة دليل البرامج.';
 }

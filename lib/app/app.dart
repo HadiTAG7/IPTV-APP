@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../account/account_controller.dart';
 import '../epg/epg_providers.dart';
+import '../features/companion/companion_service.dart';
 import '../features/guide/guide_reminders.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../theme/app_theme.dart';
@@ -37,6 +38,7 @@ class IptvApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref
       ..listen(accountViewProvider, (_, _) {})
+      ..listen(companionServiceProvider, (_, _) {})
       ..listen(epgAutoRefreshProvider, (_, _) {})
       ..listen(guideReminderSchedulerProvider, (_, _) {})
       ..listen(imageCacheBudgetProvider, (_, _) {});

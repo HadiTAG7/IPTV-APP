@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iptv_player/app/providers.dart';
 import 'package:iptv_player/core/platform/device_caps.dart';
+import 'package:iptv_player/player/channel_video_preferences.dart';
 import 'package:iptv_player/player/engine/player_engine.dart';
 
 import 'support/player_harness.dart';
@@ -59,6 +60,8 @@ void main() {
 
       await tester.tap(outputButton);
       await settle(tester);
+      await tester.tap(find.text('Try other output for this channel'));
+      await settle(tester);
 
       // Switched in memory only (persisted setting stays auto until Keep) and
       // recreated the engine.
@@ -93,6 +96,8 @@ void main() {
       await press(tester, LogicalKeyboardKey.arrowRight);
       await tester.tap(outputButton);
       await settle(tester);
+      await tester.tap(find.text('Try other output for this channel'));
+      await settle(tester);
       await tester.tap(find.byKey(const ValueKey('player-video-output-keep')));
       await settle(tester);
       expect(
@@ -100,7 +105,15 @@ void main() {
         findsNothing,
       );
       expect(container.read(videoOutputTrialOverrideProvider), isNull);
-      expect(container.read(settingsProvider).exoView, ExoViewType.platform);
+      expect(container.read(settingsProvider).exoView, ExoViewType.auto);
+      expect(
+        await container.read(channelVideoPreferencesProvider).read(id, 'ch1'),
+        ExoViewType.platform,
+      );
+      expect(
+        await container.read(channelVideoPreferencesProvider).read(id, 'ch2'),
+        isNull,
+      );
 
       await disposeRig(tester, rig);
     });

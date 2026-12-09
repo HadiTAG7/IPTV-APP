@@ -110,6 +110,7 @@ class PlaybackController extends ChangeNotifier {
     this.onEnginePreferenceLearned,
     this.onProgress,
     this.onWakelockChanged,
+    this.prepareEngine,
     ConnectionGuard? guard,
     List<Duration> reconnectBackoff = kReconnectBackoff,
     this.silentAudioCheckDelay = const Duration(seconds: 2),
@@ -132,6 +133,10 @@ class PlaybackController extends ChangeNotifier {
 
   final EnginePreferenceCallback? onEnginePreferenceLearned;
   final ItemProgressCallback? onProgress;
+
+  /// Loads local per-item engine options inside the serialized connection
+  /// switch. True recreates an existing engine whose options have changed.
+  final Future<bool> Function(String? itemKey)? prepareEngine;
 
   /// Called with true while something is playing or loading, false otherwise.
   final ValueChanged<bool>? onWakelockChanged;
@@ -557,7 +562,12 @@ class PlaybackController extends ChangeNotifier {
         if (!_isCurrent(s)) return;
         // Live stays closed in the background; onForeground reopens it.
         if (s.isLive && s.backgrounded) return;
-        final engine = await _ensureEngine(kind, forceRecreate: forceRecreate);
+        final changed = await prepareEngine?.call(s.itemKey) ?? false;
+        if (!_isCurrent(s) || (s.isLive && s.backgrounded)) return;
+        final engine = await _ensureEngine(
+          kind,
+          forceRecreate: forceRecreate || changed,
+        );
         if (engine == null || !_isCurrent(s)) return;
         _openStartedAt = _clock.now();
         _ttff = null;

@@ -13,6 +13,8 @@ import '../../core/platform/window_fullscreen.dart';
 import '../../core/time/clock.dart';
 import '../../epg/epg_providers.dart';
 import '../../features/channel_lists/channel_list_dialogs.dart';
+import '../../features/companion/companion_screen.dart';
+import '../../features/companion/companion_service.dart';
 import '../../features/diagnostics/providers.dart';
 import '../../features/live/channel_source.dart';
 import '../../features/live/live_models.dart';
@@ -23,10 +25,13 @@ import '../../tv/dpad_shortcuts.dart';
 import '../../tv/focus_watchdog.dart';
 import '../../tv/key_repeat.dart';
 import '../../widgets/bidi_text.dart';
+import '../channel_alternatives.dart';
+import '../channel_video_preferences.dart';
 import '../connection_budget.dart';
 import '../detach/detached_windows.dart';
 import '../engine/engine_factory.dart' show VideoViewType;
 import '../engine/player_engine.dart';
+import '../multiview/multiview_handoff.dart';
 import '../multiview/multiview_screen.dart';
 import '../multiview/multiview_tile.dart';
 import '../player_providers.dart';
@@ -50,6 +55,7 @@ const _kVodSpeeds = [0.75, 1.0, 1.25, 1.5, 2.0];
 /// Actions of the OSD and the Menu-key options list.
 enum PlayerAction {
   channels,
+  alternatives,
 
   /// Desktop live: plays the channel in a window of its own.
   detach,
@@ -160,6 +166,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   ExoViewType? _videoTrialTarget;
   String? _videoTrialViewLabel;
   bool _videoTrialSwitching = false;
+  bool _videoTrialForChannel = false;
+  PlayerItemKey? _videoTrialItem;
+  bool _findingAlternatives = false;
+  VoidCallback? _unregisterCompanion;
+  late final PlayerSplitHandoffRegistry _splitRegistry;
 
   bool _osdVisible = false;
 
@@ -286,6 +297,29 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         }
       },
     );
+    _splitRegistry = ref.read(playerSplitHandoffProvider.notifier);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _exiting) return;
+      _splitRegistry.register(
+        this,
+        PlayerSplitHandoff(
+          current: () =>
+              mounted && _canSplit ? _currentMultiViewChannel() : null,
+          openBeside: (beside) => _splitScreen(beside: beside),
+        ),
+      );
+    });
+    _unregisterCompanion = ref
+        .read(companionServiceProvider)
+        .register(
+          CompanionPlaybackBinding(
+            request: () => _session.request,
+            position: () => _controller.state.value.position,
+            control: _companionControl,
+            stop: _stopForCompanion,
+            play: _playFromCompanion,
+          ),
+        );
     unawaited(_session.start());
     _bannerVisible = true;
     _bannerTimer = Timer(PlayerScreen.bannerTimeout, () {
@@ -325,6 +359,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   @override
   void dispose() {
+    _unregisterCompanion?.call();
+    final registry = _splitRegistry;
+    scheduleMicrotask(() => registry.unregister(this));
     _pip?.dispose();
     _lifecycle.dispose();
     HardwareKeyboard.instance.removeHandler(_onAnyKey);
@@ -491,6 +528,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   void _onSessionChanged() {
     if (_exiting) return;
+    if (_videoTrialItem case final item?
+        when item.encode() != _session.itemKey.encode()) {
+      _dismissVideoTrial();
+      _videoTrialOverride.set(null);
+    }
     final preview = _session.zapPreview;
     if (preview != _zapPreview) {
       _zapPreview?.removeListener(_onZapPreview);
@@ -1197,6 +1239,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     Future<void>? handedOver,
   }) {
     if (_exiting) return null;
+    _unregisterCompanion?.call();
+    _splitRegistry.unregister(this);
     // Nothing on screen takes a click any more (the route may only close
     // once the stream has stopped).
     setState(() {
@@ -1274,17 +1318,31 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   /// stream counts against its source until the tile holds it, so nothing
   /// else (a separate window's Retry) takes the connection in between. The
   /// window stays as it is (fullscreen or not).
-  Future<void> _splitScreen() async {
-    if (!_canSplit) return;
+  MultiViewChannel _currentMultiViewChannel() {
     final s = _session;
     final row = s.channel;
-    final first = MultiViewChannel(
+    return MultiViewChannel(
       sourceId: s.sourceId,
       item: row?.toPlayable() ?? s.request.item,
       name: row?.name ?? s.title,
       logo: row?.logo,
       list: _panelList(),
     );
+  }
+
+  Future<bool> _splitScreen({MultiViewChannel? beside}) async {
+    if (!mounted || !_canSplit) return false;
+    final first = _currentMultiViewChannel();
+    if (beside != null &&
+        ((beside.sourceId == first.sourceId &&
+                beside.item.key == first.item.key) ||
+            !splitBesideFits(
+              ref.read(connectionBudgetProvider),
+              currentSourceId: first.sourceId,
+              besideSourceId: beside.sourceId,
+            ))) {
+      return false;
+    }
     ref.read(ringLogProvider).info('Player: split screen');
     final navigator = Navigator.of(context);
     final route = ModalRoute.of(context);
@@ -1297,13 +1355,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     // Counted while its stream stops (which can wait for an opening one to
     // finish), then until the first tile holds it.
     final stopped = _beginExit(keepWindow: true, handedOver: handedOver.future);
-    if (stopped == null) return;
+    if (stopped == null) return false;
     var opened = false;
     try {
       await stopped;
       // Gone meanwhile (the app is closing): its dispose gives the window
       // back.
-      if (route == null || !route.isActive || !navigator.mounted) return;
+      if (route == null || !route.isActive || !navigator.mounted) return false;
       // This player's route, whatever may have opened above it meanwhile.
       if (route.isCurrent) {
         navigator.pop();
@@ -1315,6 +1373,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         openMultiView(
           navigator,
           first: first,
+          second: beside,
+          pinAudioToFirst: beside != null,
           fullscreen: fullscreen,
           handedOver: handedOver,
         ).whenComplete(handOver),
@@ -1324,6 +1384,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       // Nothing took it over.
       if (!opened) handOver();
     }
+    return opened;
   }
 
   /// Plays the channel in a detached window ([DetachedWindows.detach]):
@@ -1456,6 +1517,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     switch (action) {
       case PlayerAction.channels:
         _openPanel();
+      case PlayerAction.alternatives:
+        await _pickAlternative();
       case PlayerAction.detach:
         await _detach();
       case PlayerAction.split:
@@ -1484,13 +1547,149 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       case PlayerAction.switchPlayer:
         await _session.switchEngine();
       case PlayerAction.videoOutput:
-        await _tryOtherVideoOutput();
+        await _pickVideoProfile();
       case PlayerAction.sleepTimer:
         await _pickSleepTimer();
       case PlayerAction.guide:
         _openGuide();
       case PlayerAction.stats:
         setState(() => _statsVisible = !_statsVisible);
+    }
+  }
+
+  Future<void> _stopForCompanion() async {
+    if (!mounted || _exiting) return;
+    final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
+    final stopped = _beginExit();
+    if (stopped == null) return;
+    await stopped;
+    if (navigator.mounted && route != null && route.isActive) {
+      if (route.isCurrent) {
+        navigator.pop();
+      } else {
+        navigator.removeRoute(route);
+      }
+    }
+  }
+
+  Future<void> _playFromCompanion(PlayRequest request) async {
+    if (!mounted || _exiting) return;
+    if (_session.isLive &&
+        request.isLive &&
+        request.sourceId == _session.sourceId) {
+      await _session.tuneTo(request);
+      return;
+    }
+    final navigator = Navigator.of(context);
+    await _stopForCompanion();
+    if (navigator.mounted) unawaited(openPlayer(navigator.context, request));
+  }
+
+  Future<void> _companionControl(CompanionControl command) async {
+    if (!mounted || _exiting) return;
+    switch (command) {
+      case CompanionControl.toggle:
+        await _controller.togglePlayPause();
+      case CompanionControl.previous:
+        if (_session.isLive) _session.zapPrevious();
+      case CompanionControl.next:
+        if (_session.isLive) _session.zapNext();
+      case CompanionControl.stop:
+        await _stopForCompanion();
+      case CompanionControl.volumeUp:
+        await _controller.setVolume(_controller.volume + 0.1);
+      case CompanionControl.volumeDown:
+        await _controller.setVolume(_controller.volume - 0.1);
+      case CompanionControl.seekForward || CompanionControl.seekBack:
+        if (_session.isLive) return;
+        final state = _controller.state.value;
+        final delta = command == CompanionControl.seekForward ? 10000 : -10000;
+        final target = (state.position.inMilliseconds + delta).clamp(
+          0,
+          state.duration.inMilliseconds,
+        );
+        await _controller.seek(Duration(milliseconds: target));
+    }
+  }
+
+  Future<void> _pickAlternative() async {
+    if (!_session.isLive || _exiting || _findingAlternatives) return;
+    _findingAlternatives = true;
+    final original = _session.itemKey.encode();
+    final db = ref.read(databaseProvider);
+    final l10n = AppLocalizations.of(context);
+    try {
+      final row =
+          _session.channel ??
+          await db.catalogDao.channelByKey(
+            _session.sourceId,
+            _session.request.item.key,
+          );
+      final alternatives = row == null
+          ? <ChannelAlternative>[]
+          : await findChannelAlternatives(
+              db,
+              sourceId: _session.sourceId,
+              channel: row,
+            );
+      if (!mounted || _exiting || original != _session.itemKey.encode()) return;
+      final picked = await _dialog(
+        () => showPlayerChoiceDialog<ChannelAlternative>(
+          context,
+          title: l10n.alternativesTitle,
+          message: l10n.alternativesHelp,
+          emptyMessage: l10n.alternativesEmpty,
+          choices: [
+            for (final alt in alternatives)
+              PlayerChoice(
+                value: alt,
+                label: '${alt.name} · ${alt.sourceName}',
+                icon: Icons.live_tv,
+              ),
+          ],
+        ),
+      );
+      if (picked == null ||
+          !mounted ||
+          _exiting ||
+          original != _session.itemKey.encode()) {
+        return;
+      }
+      final channel = await db.catalogDao.channelByKey(
+        picked.sourceId,
+        picked.key,
+      );
+      if (channel == null || !mounted || _exiting) return;
+      final request = PlayRequest(
+        sourceId: picked.sourceId,
+        item: channel.toPlayable(),
+        title: channel.name,
+      );
+      if (picked.sourceId == _session.sourceId) {
+        await _session.tuneTo(request, row: channel);
+      } else {
+        // Stop and release the old source before the target's budget is checked.
+        final navigator = Navigator.of(context);
+        final route = ModalRoute.of(context);
+        final stopped = _beginExit();
+        if (stopped == null) return;
+        await stopped;
+        if (!navigator.mounted || route == null || !route.isActive) return;
+        if (route.isCurrent) {
+          navigator.pop();
+        } else {
+          navigator.removeRoute(route);
+        }
+        unawaited(openPlayer(navigator.context, request));
+      }
+    } on Object {
+      if (mounted && !_exiting) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text(l10n.commonErrorGeneric)));
+      }
+    } finally {
+      _findingAlternatives = false;
     }
   }
 
@@ -1664,17 +1863,66 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       ref.read(targetPlatformProvider) == TargetPlatform.android &&
       _controller.engineKind == EngineKind.exo;
 
-  Future<void> _tryOtherVideoOutput() async {
+  Future<void> _pickVideoProfile() async {
+    if (!_session.isLive) return _tryOtherVideoOutput();
+    final l10n = AppLocalizations.of(context);
+    final item = _session.itemKey;
+    final picked = await _dialog(
+      () => showPlayerChoiceDialog<String>(
+        context,
+        title: l10n.pictureTitle,
+        message: l10n.pictureHelp,
+        choices: [
+          PlayerChoice(value: 'channel', label: l10n.pictureTryChannel),
+          PlayerChoice(value: 'device', label: l10n.pictureTryDevice),
+          PlayerChoice(value: 'reset', label: l10n.pictureResetChannel),
+        ],
+      ),
+    );
+    if (!mounted || _exiting || item.encode() != _session.itemKey.encode()) {
+      return;
+    }
+    if (picked == 'reset') {
+      try {
+        await ref
+            .read(channelVideoPreferencesProvider)
+            .save(item.sourceId, item.key, null);
+      } catch (_) {
+        _showPictureSaveFailure();
+        return;
+      }
+      if (!mounted || _exiting || item.encode() != _session.itemKey.encode()) {
+        return;
+      }
+      _dismissVideoTrial();
+      _videoTrialOverride.set(null);
+      await _controller.recreateEngine(kind: EngineKind.exo);
+    } else if (picked != null) {
+      await _tryOtherVideoOutput(forChannel: picked == 'channel');
+    }
+  }
+
+  Future<void> _tryOtherVideoOutput({bool forChannel = false}) async {
     if (!_canSwitchVideoOutput || _exiting || _videoTrialSwitching) return;
     _videoTrialSwitching = true;
     try {
       final l10n = AppLocalizations.of(context);
       final caps = ref.read(deviceCapsProvider);
       final settings = ref.read(settingsProvider);
+      final item = _session.itemKey;
+      final saved = _session.isLive
+          ? await ref
+                .read(channelVideoPreferencesProvider)
+                .read(item.sourceId, item.key)
+          : null;
+      if (!mounted || _exiting || item.encode() != _session.itemKey.encode()) {
+        return;
+      }
       final override = ref.read(videoOutputTrialOverrideProvider);
-      final effectiveSettings = override == null
+      final effectiveView = override ?? saved;
+      final effectiveSettings = effectiveView == null
           ? settings
-          : settings.copyWith(exoView: override);
+          : settings.copyWith(exoView: effectiveView);
       final currentView = effectiveExoView(caps, effectiveSettings);
       final target = currentView == VideoViewType.textureView
           ? ExoViewType.platform
@@ -1684,9 +1932,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           : l10n.viewTypeTexture;
 
       _dismissVideoTrial();
+      _videoTrialForChannel = forChannel;
+      _videoTrialItem = item;
       _videoTrialOverride.set(target);
       await _controller.recreateEngine(kind: EngineKind.exo);
-      if (!mounted || _exiting || _controller.engineKind != EngineKind.exo) {
+      if (!mounted ||
+          _exiting ||
+          _controller.engineKind != EngineKind.exo ||
+          item.encode() != _session.itemKey.encode()) {
         _videoTrialOverride.set(null);
         return;
       }
@@ -1711,11 +1964,32 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     if (!identical(_videoTrial, trial)) return;
     final target = _videoTrialTarget;
     final label = _videoTrialViewLabel;
+    final item = _videoTrialItem;
+    final forChannel = _videoTrialForChannel;
+    final preferences = ref.read(channelVideoPreferencesProvider);
+    final settings = ref.read(settingsProvider.notifier);
+    final isLive = _session.isLive;
     _dismissVideoTrial();
     _syncCards();
     _rebuild();
-    if (target != null) {
-      await ref.read(settingsProvider.notifier).setExoView(target);
+    try {
+      if (target != null) {
+        if (forChannel && item != null) {
+          await preferences.save(item.sourceId, item.key, target);
+        } else {
+          await settings.setExoView(target);
+          if (item != null && isLive) {
+            await preferences.save(item.sourceId, item.key, null);
+          }
+        }
+      }
+    } catch (_) {
+      _videoTrialOverride.set(null);
+      if (mounted && !_exiting) {
+        _showPictureSaveFailure();
+        await _controller.recreateEngine(kind: EngineKind.exo);
+      }
+      return;
     }
     _videoTrialOverride.set(null);
     if (!mounted || label == null) return;
@@ -1728,6 +2002,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           duration: const Duration(seconds: 2),
         ),
       );
+  }
+
+  void _showPictureSaveFailure() {
+    if (!mounted || _exiting) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(AppLocalizations.of(context).settings_saveFailed)),
+    );
   }
 
   Future<void> _revertVideoOutput(VideoOutputTrialTimer trial) async {
@@ -1747,6 +2028,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _videoTrial = null;
     _videoTrialTarget = null;
     _videoTrialViewLabel = null;
+    _videoTrialItem = null;
+    _videoTrialForChannel = false;
   }
 
   Future<void> _toggleFavorite() async {
@@ -1800,10 +2083,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     if (_session.isLive) PlayerAction.guide,
     PlayerAction.stats,
     if (_window == null && _canSplit) PlayerAction.split,
+    if (_session.isLive) PlayerAction.alternatives,
   ];
 
   String _label(AppLocalizations l10n, PlayerAction a) => switch (a) {
     PlayerAction.channels => l10n.playerChannels,
+    PlayerAction.alternatives => l10n.alternativesTitle,
     PlayerAction.detach => l10n.playerDetach,
     PlayerAction.split => l10n.playerSplitScreen,
     PlayerAction.pictureInPicture => l10n.playerPictureInPicture,
@@ -1824,6 +2109,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   IconData _icon(PlayerAction a) => switch (a) {
     PlayerAction.channels => Icons.list,
+    PlayerAction.alternatives => Icons.swap_calls,
     PlayerAction.detach => Icons.open_in_new,
     PlayerAction.split => Icons.grid_view,
     PlayerAction.pictureInPicture => Icons.picture_in_picture_alt,
@@ -2070,6 +2356,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                   : _redact(_controller.errorMessage ?? ''),
                               retryNode: _retryNode,
                               onRetry: () => unawaited(s.retry()),
+                              onAlternatives: s.isLive
+                                  ? () => unawaited(_pickAlternative())
+                                  : null,
                               onTryOtherFormat: s.canTryOtherFormat
                                   ? () => unawaited(s.tryOtherFormat())
                                   : null,
@@ -2238,7 +2527,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     required bool topBar,
   }) {
     final s = _session;
-    final actions = _actions();
+    final actions = _actions()
+        .where((a) => a != PlayerAction.alternatives)
+        .toList();
     final count = actions.length + (s.isLive ? 0 : 1);
 
     /// The row's buttons, [width] wide each.
@@ -2409,6 +2700,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                       child: Row(children: buttons(width)),
                     );
                   },
+                ),
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: Spacing.sm,
+                  children: [
+                    if (s.isLive)
+                      TextButton.icon(
+                        key: const ValueKey('player-osd-alternatives'),
+                        onPressed: () => unawaited(_pickAlternative()),
+                        icon: const Icon(Icons.swap_calls),
+                        label: Text(l10n.alternativesTitle),
+                      ),
+                    const CompanionSendButton(),
+                  ],
                 ),
               ],
             ),

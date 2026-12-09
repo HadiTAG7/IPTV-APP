@@ -56,17 +56,30 @@ class MultiViewPreset {
     required this.layout,
     required List<MultiViewPresetSlot?> slots,
     required int activeSlot,
+    int? audioSlot,
   }) : slots = List.unmodifiable([
          for (var i = 0; i < layout.count; i++)
            i < slots.length ? slots[i] : null,
        ]),
-       activeSlot = activeSlot.clamp(0, layout.count - 1);
+       activeSlot = activeSlot.clamp(0, layout.count - 1),
+       audioSlot =
+           audioSlot != null &&
+               audioSlot >= 0 &&
+               audioSlot < layout.count &&
+               audioSlot < slots.length &&
+               slots[audioSlot] != null
+           ? audioSlot
+           : null;
 
   final String id;
   final String name;
   final MultiViewLayout layout;
   final List<MultiViewPresetSlot?> slots;
   final int activeSlot;
+
+  /// The tile the sound was pinned to (whichever tile is selected); null
+  /// when the sound follows the selected tile. Only a tile with a channel.
+  final int? audioSlot;
 
   int get channelCount => slots.whereType<MultiViewPresetSlot>().length;
 
@@ -76,6 +89,7 @@ class MultiViewPreset {
     'layout': layout.name,
     'slots': [for (final slot in slots) slot?.toJson()],
     'activeSlot': activeSlot,
+    'audioSlot': ?audioSlot,
   };
 
   static MultiViewPreset? fromJson(Object? json) {
@@ -93,6 +107,7 @@ class MultiViewPreset {
         : MultiViewLayout.two;
     final slots = json['slots'];
     final active = json['activeSlot'];
+    final audio = json['audioSlot'];
     return MultiViewPreset(
       id: id,
       name: name,
@@ -101,6 +116,7 @@ class MultiViewPreset {
           ? slots.take(layout.count).map(MultiViewPresetSlot.fromJson).toList()
           : [],
       activeSlot: active is int ? active : 0,
+      audioSlot: audio is int ? audio : null,
     );
   }
 }

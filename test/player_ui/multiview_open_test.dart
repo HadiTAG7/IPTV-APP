@@ -9,6 +9,7 @@ import 'package:iptv_player/player/connection_budget.dart';
 import 'package:iptv_player/player/multiview/multiview_screen.dart';
 import 'package:iptv_player/player/ui/player_screen.dart';
 import 'package:iptv_player/tv/dpad_shortcuts.dart';
+import 'package:iptv_player/widgets/bidi_text.dart';
 
 import 'support/multiview_harness.dart';
 import 'support/player_harness.dart';
@@ -125,13 +126,18 @@ void main() {
         final l10n = await AppLocalizations.delegate.load(locale);
         await openPlayerFor(tester, liveRequest(id));
         await press(tester, menuKey);
-        // The new action follows the established remote shortcuts.
+        // Reach Split screen with the remote even when later actions exist.
         final choices = find.descendant(
           of: find.byType(AlertDialog),
           matching: find.byType(ListTile),
         );
-        final count = choices.evaluate().length;
-        for (var i = 1; i < count; i++) {
+        final splitIndex = choices.evaluate().toList().indexWhere(
+          (element) =>
+              ((element.widget as ListTile).title! as BidiText).text ==
+              l10n.playerSplitScreen,
+        );
+        expect(splitIndex, greaterThanOrEqualTo(0));
+        for (var i = 0; i < splitIndex; i++) {
           await press(tester, LogicalKeyboardKey.arrowDown);
         }
         await press(tester, LogicalKeyboardKey.select);

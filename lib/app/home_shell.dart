@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/companion/companion_screen.dart';
 import '../features/diagnostics/diagnostics_screen.dart';
 import '../features/favorites/favorites_screen.dart';
 import '../features/guide/guide_screen.dart';
@@ -39,6 +40,7 @@ enum HomeTab {
   sources,
   help,
   diagnostics,
+  companion,
   more;
 
   static const tvTabs = [
@@ -48,10 +50,18 @@ enum HomeTab {
     series,
     search,
     favorites,
+    companion,
     settings,
   ];
   static const phoneTabs = [live, guide, movies, series, more];
-  static const phoneMoreItems = [search, favorites, sources, settings, help];
+  static const phoneMoreItems = [
+    search,
+    favorites,
+    companion,
+    sources,
+    settings,
+    help,
+  ];
 
   String label(AppLocalizations l10n) => switch (this) {
     live => l10n.navLive,
@@ -64,6 +74,7 @@ enum HomeTab {
     sources => l10n.navSources,
     help => l10n.helpTitle,
     diagnostics => l10n.diagTitle,
+    companion => l10n.companionTitle,
     more => l10n.navMore,
   };
 
@@ -78,6 +89,7 @@ enum HomeTab {
     sources => Icons.playlist_play,
     help => Icons.help_outline,
     diagnostics => Icons.monitor_heart_outlined,
+    companion => Icons.phonelink_ring_outlined,
     more => Icons.more_horiz,
   };
 }
@@ -94,6 +106,7 @@ Widget defaultHomePage(HomeTab tab) => switch (tab) {
   HomeTab.sources => const SourcesScreen(),
   HomeTab.help => const HelpScreen(),
   HomeTab.diagnostics => const DiagnosticsScreen(),
+  HomeTab.companion => const CompanionScreen(),
   HomeTab.more => const SizedBox.shrink(),
 };
 

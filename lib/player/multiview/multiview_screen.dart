@@ -39,15 +39,22 @@ export 'multiview_presets.dart' show MultiViewLayout;
 /// Route name of the split screen.
 const kMultiViewRouteName = '/multiview';
 
-enum _TileAction { change, mute, remove }
+enum _TileAction { change, mute, remove, pin, unpin }
 
 /// Opens the split screen on [navigator] with [first] in its first tile
 /// (the player hands its channel over), the window fullscreen when
 /// [fullscreen]. [handedOver] is completed once that tile holds the
 /// connection ([MultiViewScreen.handedOver]). Completes when it is closed.
+///
+/// With [second] (a reminder opened beside the channel playing), that
+/// channel opens in the second tile, which becomes the selected one, when
+/// its source has a connection free next to [first]'s; with
+/// [pinAudioToFirst] the sound stays pinned to [first]'s tile meanwhile.
 Future<void> openMultiView(
   NavigatorState navigator, {
   MultiViewChannel? first,
+  MultiViewChannel? second,
+  bool pinAudioToFirst = false,
   bool fullscreen = false,
   Completer<void>? handedOver,
 }) => navigator.push<void>(
@@ -58,6 +65,8 @@ Future<void> openMultiView(
     reverseTransitionDuration: kPlayerFadeOut,
     pageBuilder: (_, _, _) => MultiViewScreen(
       first: first,
+      second: second,
+      pinAudioToFirst: pinAudioToFirst,
       fullscreen: fullscreen,
       handedOver: handedOver,
     ),
@@ -72,8 +81,12 @@ Future<void> openMultiView(
 /// in the app's window (two only on Android TV).
 ///
 /// * Every tile ([MultiViewTile]) plays through a [PlaybackController] of
-///   its own. Exactly one tile is active: it has the gold border, it is
-///   the only one heard (M mutes it too) and the keys act on it. Tiles
+///   its own. Exactly one tile is active: it has the gold border and the
+///   keys act on it. Exactly one tile is heard (M mutes it too): the active
+///   one, unless the sound is pinned to a tile (P, the tile's pin button,
+///   the remote's options). A pinned tile keeps the sound whichever tile is
+///   selected, until it is unpinned, emptied, dropped by the layout or its
+///   stream fails; the sound then follows the active tile again. Tiles
 ///   without sound use the Lite cache.
 /// * An empty tile shows a big "Add channel" button. Adding or changing a
 ///   channel opens a picker ([ChannelPanel]) with the user's sources on
@@ -99,7 +112,8 @@ Future<void> openMultiView(
 /// * Keys: arrows move the active tile (mirrored in Arabic), Enter
 ///   maximizes and restores (adds a channel to an empty tile, retries a
 ///   failed one), C changes the channel, M mutes, Delete removes the
-///   channel, D detaches it into a separate window ([DetachedWindows]), L
+///   channel, P pins the sound to the active tile (or unpins it), D
+///   detaches it into a separate window ([DetachedWindows]), L
 ///   switches the layout (from a maximized tile of 4 it shows all the tiles
 ///   first), S saves the layout, O opens saved layouts, F and F11 toggle
 ///   the window's fullscreen, Escape shows all the
@@ -115,12 +129,22 @@ class MultiViewScreen extends ConsumerStatefulWidget {
   const MultiViewScreen({
     super.key,
     this.first,
+    this.second,
+    this.pinAudioToFirst = false,
     this.fullscreen = false,
     this.handedOver,
   });
 
   /// The first tile's channel; null opens the picker on it.
   final MultiViewChannel? first;
+
+  /// A channel for the second tile, opened right after [first]'s (only with
+  /// [first]); its tile becomes the selected one.
+  final MultiViewChannel? second;
+
+  /// Pins the sound to [first]'s tile from the start (with [second]: the
+  /// channel that was playing stays the one heard).
+  final bool pinAudioToFirst;
 
   /// Completed once [first]'s tile holds its connection (or was refused
   /// it, or the screen closed first): the player handing the channel over
@@ -146,6 +170,10 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
 
   /// The active tile's place in [_slots].
   int _active = 0;
+
+  /// The tile the sound is pinned to, whichever tile is active; null when
+  /// the sound follows the active tile ([_heard]).
+  MultiViewTile? _audioPin;
 
   /// The tile shown alone (the others play on, hidden).
   MultiViewTile? _maximized;
@@ -267,6 +295,8 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
           // player's stream, still counted, to be handed over), or is
           // refused it.
           unawaited(_tune(_slots.first, first));
+          final second = widget.second;
+          if (second != null) _openBeside(second);
         }
       }
       _handOver();
@@ -332,6 +362,7 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
 
   void _onTileChanged() {
     _syncConnections();
+    _syncAudioPin();
     _rebuild();
   }
 
@@ -346,17 +377,100 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
     });
   }
 
-  /// Only the active tile is heard (unless muted); the others use the Lite
-  /// cache.
+  /// Only the heard tile has sound (unless muted): the pinned one, else the
+  /// active one; the others use the Lite cache.
   void _configureTiles() {
     final appLite = ref.read(engineOptionsProvider).lite;
-    for (final (i, tile) in _slots.indexed) {
-      final active = i == _active;
+    final heard = _heard;
+    for (final tile in _slots) {
+      final isHeard = identical(tile, heard);
       tile.configure(
-        audible: active && !tile.userMuted && !_closing,
-        lite: appLite || !active,
+        audible: isHeard && !tile.userMuted && !_closing,
+        lite: appLite || !isHeard,
       );
     }
+  }
+
+  /// The tile whose sound is on: the pinned one while it can keep it, else
+  /// the active one.
+  MultiViewTile get _heard {
+    final pin = _audioPin;
+    return pin != null && _canHoldAudio(pin) ? pin : _slots[_active];
+  }
+
+  /// Whether the sound can be pinned to [tile]: it is on screen and has a
+  /// channel that plays or is opening.
+  bool _canHoldAudio(MultiViewTile tile) {
+    final slot = _slots.indexOf(tile);
+    return slot >= 0 &&
+        slot < _layout.count &&
+        !tile.isEmpty &&
+        tile.status != MultiViewTileStatus.failed;
+  }
+
+  /// Drops the pin once its tile cannot keep the sound (emptied, dropped by
+  /// the layout, or its stream failed): the sound follows the active tile
+  /// again. A failure says so, since nothing else on screen would.
+  void _syncAudioPin() {
+    final pin = _audioPin;
+    if (pin == null || _closing || _canHoldAudio(pin)) return;
+    final failed = pin.status == MultiViewTileStatus.failed;
+    _audioPin = null;
+    _configureTiles();
+    if (failed && mounted) {
+      _snack(AppLocalizations.of(context).multiviewPinEnded);
+    }
+  }
+
+  /// P, a tile's pin button and the remote's options: pins the sound to
+  /// [tile] (it stays there whichever tile is selected), or unpins it when
+  /// it is the pinned one (the sound follows the active tile again).
+  void _togglePin(MultiViewTile tile) {
+    if (_closing || _restoring) return;
+    final l10n = AppLocalizations.of(context);
+    if (identical(_audioPin, tile)) {
+      setState(() => _audioPin = null);
+      _configureTiles();
+      _snack(l10n.multiviewPinCleared);
+      return;
+    }
+    if (!_canHoldAudio(tile)) return;
+    setState(() => _audioPin = tile);
+    _configureTiles();
+    _snack(l10n.multiviewPinSet(_slots.indexOf(tile) + 1));
+  }
+
+  /// Unpins the sound, wherever it is pinned.
+  void _unpin() {
+    final pin = _audioPin;
+    if (pin != null) _togglePin(pin);
+  }
+
+  /// [MultiViewScreen.second]: plays [beside] in the second tile, right
+  /// after the first tile took its channel (so the budget counts it). The
+  /// sound is pinned to the first tile when asked, and the second becomes
+  /// the active one once its channel is accepted. Refused (no connection
+  /// free), the tile stays empty and a message says what uses the source.
+  void _openBeside(MultiViewChannel beside) {
+    final firstTile = _slots[0];
+    final tile = _slots[1];
+    if (widget.pinAudioToFirst && _canHoldAudio(firstTile)) {
+      _audioPin = firstTile;
+      _configureTiles();
+    }
+    // One message at a time: the first tile's refusal is showing.
+    if (_dialogs > 0 && !_fits(tile, beside.sourceId)) return;
+    unawaited(() async {
+      if (!await _tune(tile, beside) || !mounted || _closing) return;
+      _setActive(_slots.indexOf(tile));
+      _configureTiles();
+      final pin = _audioPin;
+      if (pin != null) {
+        _snack(
+          AppLocalizations.of(context).multiviewPinSet(_slots.indexOf(pin) + 1),
+        );
+      }
+    }());
   }
 
   void _setActive(int slot) {
@@ -398,6 +512,7 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
       return;
     }
     final l10n = AppLocalizations.of(context);
+    final pinnedHere = identical(_audioPin, tile);
     final action = await _dialog(
       () => showPlayerChoiceDialog<_TileAction>(
         context,
@@ -408,9 +523,10 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
             label: l10n.multiviewChangeChannel,
             icon: Icons.swap_horiz,
           ),
+          // The sound is the heard tile's (a pinned one, or this one).
           PlayerChoice(
             value: _TileAction.mute,
-            label: tile.userMuted ? l10n.viewerUnmute : l10n.viewerMute,
+            label: _heard.userMuted ? l10n.viewerUnmute : l10n.viewerMute,
             icon: Icons.volume_up,
           ),
           PlayerChoice(
@@ -418,6 +534,18 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
             label: l10n.multiviewRemoveChannel,
             icon: Icons.close,
           ),
+          if (!pinnedHere && _canHoldAudio(tile))
+            PlayerChoice(
+              value: _TileAction.pin,
+              label: l10n.multiviewPinAudio,
+              icon: Icons.push_pin_outlined,
+            ),
+          if (_audioPin != null)
+            PlayerChoice(
+              value: _TileAction.unpin,
+              label: l10n.multiviewPinRelease,
+              icon: Icons.push_pin,
+            ),
         ],
       ),
     );
@@ -426,9 +554,13 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
       case _TileAction.change:
         _openPicker(tile);
       case _TileAction.mute:
-        _toggleMute(tile);
+        _toggleMute(_heard);
       case _TileAction.remove:
         _remove(tile);
+      case _TileAction.pin:
+        _togglePin(tile);
+      case _TileAction.unpin:
+        _unpin();
       case null:
         break;
     }
@@ -722,8 +854,8 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
   }
 
   /// 2 <-> 4 tiles, all of them shown (a maximized tile too). Going back to
-  /// 2 keeps the active tile and the next one with a channel (the others
-  /// are emptied); an empty active tile makes way for the next two with a
+  /// 2 keeps the active tile and the next one with a channel, the one the
+  /// sound is pinned to first (the others are emptied); an empty active tile makes way for the next two with a
   /// channel. From a maximized tile in 4 it only shows the grid: no channel
   /// stops before it was seen, the next press goes to 2.
   void _toggleLayout() {
@@ -745,7 +877,15 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
       for (var i = 0; i < _slots.length; i++)
         _slots[(_active + i) % _slots.length],
     ];
-    final kept = order.where((t) => !t.isEmpty).take(count).toList();
+    // The tile the sound is pinned to stays, right after the active one.
+    final pin = _audioPin;
+    final wanted = [
+      order.first,
+      if (pin != null && !identical(pin, order.first)) pin,
+      for (final t in order.skip(1))
+        if (!identical(t, pin)) t,
+    ];
+    final kept = wanted.where((t) => !t.isEmpty).take(count).toList();
     for (final tile in order) {
       if (kept.length == count) break;
       if (!kept.contains(tile)) kept.add(tile);
@@ -785,6 +925,8 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
     final l10n = AppLocalizations.of(context);
     final layout = _layout;
     final active = _active;
+    final pin = _audioPin;
+    final audio = pin == null ? null : _slots.indexOf(pin);
     final slots = [
       for (final tile in _slots.take(layout.count))
         if (tile.channel case final channel?)
@@ -814,6 +956,7 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
           layout: layout,
           slots: slots,
           activeSlot: active,
+          audioSlot: audio,
         ),
       );
       _snack(l10n.multiviewLayoutSaved);
@@ -864,6 +1007,13 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
           _lastSource = slot.sourceId;
         }
         if (!mounted || _closing) return;
+      }
+      // The sound goes back to the tile it was pinned to, when its channel
+      // is there again.
+      final audio = preset.audioSlot;
+      if (audio != null && _canHoldAudio(_slots[audio])) {
+        _audioPin = _slots[audio];
+        _configureTiles();
       }
       if (missing > 0) _snack(l10n.multiviewLayoutMissingChannels(missing));
     } on Object {
@@ -1234,7 +1384,10 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
     if (key == LogicalKeyboardKey.keyC) {
       if (down) _openPicker(tile);
     } else if (key == LogicalKeyboardKey.keyM) {
-      if (down) _toggleMute(tile);
+      // The sound is the heard tile's (a pinned one, or the active one).
+      if (down) _toggleMute(_heard);
+    } else if (key == LogicalKeyboardKey.keyP) {
+      if (down) _togglePin(tile);
     } else if (key == LogicalKeyboardKey.delete) {
       if (down) _remove(tile);
     } else if (key == LogicalKeyboardKey.keyD && _desktop) {
@@ -1355,7 +1508,7 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
                             ),
                             child: Padding(
                               padding: const EdgeInsets.all(Spacing.sm),
-                              child: Text(l10n.multiviewRemoteHint),
+                              child: _remoteHint(l10n),
                             ),
                           ),
                         ),
@@ -1379,6 +1532,31 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  /// The remote's hint, and where the sound is pinned while it is.
+  Widget _remoteHint(AppLocalizations l10n) {
+    final pin = _audioPin;
+    final hint = Text(l10n.multiviewRemoteHint);
+    if (pin == null) return hint;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        hint,
+        const SizedBox(height: Spacing.xs),
+        Row(
+          key: const ValueKey('multiview-pin-hint'),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.push_pin, size: 16, color: AppColors.accent),
+            const SizedBox(width: Spacing.xs),
+            Flexible(
+              child: Text(l10n.multiviewPinSet(_slots.indexOf(pin) + 1)),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -1409,6 +1587,7 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
     final tile = _slots[slot];
     final alone = identical(maximized, tile);
     final hidden = maximized != null && !alone;
+    final pinned = identical(_audioPin, tile);
     return PositionedDirectional(
       // Keyed by the tile: its video survives layout changes.
       key: ValueKey('multiview-tile-${tile.id}'),
@@ -1426,7 +1605,8 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
             number: slot + 1,
             active: slot == _active && maximized == null,
             // Shown alone, it still shows whether it is heard.
-            heard: slot == _active,
+            heard: identical(tile, _heard),
+            pinned: pinned,
             hovered: _hoveredTile == tile.id && _barVisible && !_closing,
             aspect: aspect,
             onTap: () => _setActive(slot),
@@ -1435,6 +1615,9 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
             onAdd: () => _openPicker(tile),
             onChange: () => _openPicker(tile),
             onRemove: () => _remove(tile),
+            onPin: pinned || _canHoldAudio(tile)
+                ? () => _togglePin(tile)
+                : null,
             onRetry: () {
               _setActive(slot);
               unawaited(_retry(tile));

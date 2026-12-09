@@ -22,6 +22,8 @@ Status: under active development; features land milestone by milestone (see the 
 
 ## Features
 
+See [the viewing enhancements guide](docs/VIEWING_ENHANCEMENTS_AR.md) for phone remote/list ordering, channel alternatives, My Matches, playback handoff, Android updates, pinned multi-view audio and per-channel video output.
+
 - Live TV with categories, favourites, recents and search (Arabic/Latin-normalised).
 - In-player channel panel (OK while watching): browse every list and switch channel, or list, without leaving the player.
 - EPG from Xtream `xmltv.php`, M3U `url-tvg` or a manual XMLTV URL: now/next and a guide grid.

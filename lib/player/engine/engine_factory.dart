@@ -37,13 +37,14 @@ class EngineOptions {
   /// null uses [preferredLanguages].
   final List<String>? subtitleLanguages;
 
-  EngineOptions copyWith({bool? lite}) => EngineOptions(
-    lite: lite ?? this.lite,
-    hardwareDecoding: hardwareDecoding,
-    exoViewType: exoViewType,
-    preferredLanguages: preferredLanguages,
-    subtitleLanguages: subtitleLanguages,
-  );
+  EngineOptions copyWith({bool? lite, VideoViewType? exoViewType}) =>
+      EngineOptions(
+        lite: lite ?? this.lite,
+        hardwareDecoding: hardwareDecoding,
+        exoViewType: exoViewType ?? this.exoViewType,
+        preferredLanguages: preferredLanguages,
+        subtitleLanguages: subtitleLanguages,
+      );
 }
 
 /// The production factory: ExoPlayer via `video_player`, mpv via media_kit.

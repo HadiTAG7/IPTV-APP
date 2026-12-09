@@ -10,6 +10,121 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get companionTitle => 'Phone remote';
+
+  @override
+  String get companionNetworkNotice =>
+      'Control this app from a phone on the same Wi-Fi. Pairing stays active while you browse or watch. Use a trusted network: local HTTP is not encrypted. Backgrounding or closing the app revokes access.';
+
+  @override
+  String get companionScan =>
+      'Scan this QR code with your phone camera to browse lists, search, tune and control playback.';
+
+  @override
+  String get companionExpires =>
+      'This pairing expires after two hours. Stop and enable again for a new code.';
+
+  @override
+  String get companionCopy => 'Copy pairing link';
+
+  @override
+  String get companionDisable => 'Stop phone access';
+
+  @override
+  String get companionEnable => 'Enable phone remote';
+
+  @override
+  String get companionDevices => 'Playback receivers';
+
+  @override
+  String get companionHandoffNotice =>
+      'LAN only: both apps must stay open on the same network, signed in to the same account with the subscription synced. Internet is needed to verify the account. The receiver must accept; playback then stops here before starting there. Live TV, movies and episodes are supported; catch-up is not.';
+
+  @override
+  String get companionAddDevice => 'Add receiver';
+
+  @override
+  String get companionNoDevices => 'No receiver added for this session.';
+
+  @override
+  String get companionRemoveDevice => 'Remove receiver';
+
+  @override
+  String get companionPairInstructions =>
+      'On the receiving device, open Phone remote and enable it. Copy its full pairing link and paste it here. No camera scanning inside this app is required. Links are kept only for this app session.';
+
+  @override
+  String get companionPairLink => 'Receiver pairing link';
+
+  @override
+  String get companionSend => 'Send playback to device';
+
+  @override
+  String get companionWaiting =>
+      'Waiting for the other device to accept and start…';
+
+  @override
+  String get companionSent =>
+      'Playback request sent. Check the receiving device.';
+
+  @override
+  String get companionAcceptTitle => 'Receive playback?';
+
+  @override
+  String get companionAcceptMessage =>
+      'A device verified on your account wants to play this item here. Your current playback will be replaced. This request expires shortly.';
+
+  @override
+  String get companionAccept => 'Accept playback';
+
+  @override
+  String get companionAccountRequired =>
+      'Sign in to the same account on both devices and sync the subscription before sending.';
+
+  @override
+  String get companionDeclined =>
+      'The receiver declined or did not accept in time. Playback here was kept running.';
+
+  @override
+  String get companionMissingItem =>
+      'This item is unavailable on the receiver. Sync its catalog and retry. Catch-up handoff is not supported.';
+
+  @override
+  String get companionConnections =>
+      'The receiver has no free subscription connection. Close another stream there and retry.';
+
+  @override
+  String get companionFailed =>
+      'Could not complete the request. Check the network, account and pairing link. If playback here has stopped, check the receiver before manually starting again to avoid using two connections.';
+
+  @override
+  String get alternativesTitle => 'Channel alternatives';
+
+  @override
+  String get alternativesHelp =>
+      'Suggested matching feeds from your subscriptions. Programmes, language and delay may differ.';
+
+  @override
+  String get alternativesEmpty =>
+      'No matching alternatives in the downloaded channel catalogues.';
+
+  @override
+  String get pictureTitle => 'Adjust this channel\'s picture';
+
+  @override
+  String get pictureHelp =>
+      'If colours look washed out or too bright, try the other video output. Keep it only if the picture improves; it reverts after 15 seconds. Saved on this device only.';
+
+  @override
+  String get pictureTryChannel => 'Try other output for this channel';
+
+  @override
+  String get pictureTryDevice => 'Try other output for this device';
+
+  @override
+  String get pictureResetChannel => 'Use device default for this channel';
+
+  @override
   String get appTitle => 'IPTV Player';
 
   @override
@@ -1946,4 +2061,277 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get multiviewLayoutEmpty => 'Add at least one channel before saving.';
+
+  @override
+  String get updateCheckTitle => 'Check for updates';
+
+  @override
+  String get updateDialogTitle => 'App update';
+
+  @override
+  String get updateChecking => 'Checking for updates…';
+
+  @override
+  String get updateUpToDate => 'You are using the latest official version.';
+
+  @override
+  String updateAvailableBadge(String version) {
+    return 'Update available: ⁨$version⁩';
+  }
+
+  @override
+  String updateCurrentVersion(String version) {
+    return 'Current version: ⁨$version⁩';
+  }
+
+  @override
+  String updateLatestVersion(String version) {
+    return 'Latest version: ⁨$version⁩';
+  }
+
+  @override
+  String get updateReleaseNotes => 'What\'s new';
+
+  @override
+  String get updateNoReleaseNotes => 'No release notes provided.';
+
+  @override
+  String updatePackageInfo(String file, String size) {
+    return 'Package: ⁨$file⁩ (⁨$size⁩)';
+  }
+
+  @override
+  String get updateDownloadAction => 'Download update';
+
+  @override
+  String get updateDownloading => 'Downloading update…';
+
+  @override
+  String updateDownloadProgress(String received, String total) {
+    return '⁨$received⁩ / ⁨$total⁩';
+  }
+
+  @override
+  String get updateDownloadCancelled => 'Download cancelled.';
+
+  @override
+  String get updateVerifying => 'Verifying SHA-256 checksum…';
+
+  @override
+  String get updateReadyTitle => 'Update verified and ready to install';
+
+  @override
+  String get updateReadyBody =>
+      'The official package checksum matched. Confirm below to open the Android installer. Your sources, lists, favorites and watch progress stay untouched.';
+
+  @override
+  String get updateInstallAction => 'Install update';
+
+  @override
+  String get updatePermissionTitle => 'Allow installing updates';
+
+  @override
+  String get updatePermissionBody =>
+      'Android requires permission to install updates from this app. Open Settings, allow installs from this source, then return here to confirm installation.';
+
+  @override
+  String get updatePermissionSettingsAction => 'Open settings';
+
+  @override
+  String get updatePermissionSettingsUnavailable =>
+      'Couldn\'t open the permission screen automatically. Enable “Install unknown apps” for this app in your device Settings, then press Install update.';
+
+  @override
+  String get updatePermissionGrantedNote =>
+      'Permission granted. Press Install update to open the Android installer.';
+
+  @override
+  String get updateLaunchingInstaller => 'Opening Android installer…';
+
+  @override
+  String get updateInstallerOpenedBody =>
+      'The Android installer has been opened. Confirm the system prompt to complete the update.';
+
+  @override
+  String get updateOpenInstallerAgain => 'Open installer again';
+
+  @override
+  String get updateWindowsNotice =>
+      'In-app installation is available on Android only. On Windows, download the latest release zip from the official GitHub Releases page, close the app, and extract it into the same folder.';
+
+  @override
+  String get updateOfficialReleasesLabel => 'Official GitHub Releases';
+
+  @override
+  String get updateCheckAgain => 'Check again';
+
+  @override
+  String get updateErrorNetwork =>
+      'Couldn\'t reach GitHub Releases. Check your connection and try again.';
+
+  @override
+  String get updateErrorRateLimited =>
+      'GitHub temporarily rate-limited update checks. Try again in a few minutes.';
+
+  @override
+  String get updateErrorInvalidRelease =>
+      'The release information from GitHub could not be verified.';
+
+  @override
+  String get updateErrorUntrustedUrl =>
+      'Blocked an untrusted download link or redirect.';
+
+  @override
+  String get updateErrorNoCompatibleAsset =>
+      'No compatible official APK was found for this device in the latest release.';
+
+  @override
+  String get updateErrorChecksumMissing =>
+      'The release is missing a SHA-256 checksum for this package, so the update was blocked.';
+
+  @override
+  String get updateErrorChecksumMalformed =>
+      'The release checksum file is malformed, so the update was blocked.';
+
+  @override
+  String get updateErrorChecksumMismatch =>
+      'The downloaded file failed SHA-256 verification and was deleted.';
+
+  @override
+  String get updateErrorSizeLimit =>
+      'The update file size exceeded safety limits and was rejected.';
+
+  @override
+  String get updateErrorStorage =>
+      'Couldn\'t write the update file to temporary storage. Check free space and try again.';
+
+  @override
+  String get updateErrorUnsupported =>
+      'In-app installation is not supported on this platform.';
+
+  @override
+  String get updateErrorPackageMismatch =>
+      'The downloaded APK does not match this app\'s package ID and was rejected.';
+
+  @override
+  String get updateErrorDowngrade =>
+      'The downloaded APK has an older build number than the installed app.';
+
+  @override
+  String get updateErrorInstallFailed =>
+      'Couldn\'t open the Android package installer on this device.';
+
+  @override
+  String get multiviewPinAudio => 'Pin audio to this tile';
+
+  @override
+  String get multiviewPinRelease => 'Unpin audio';
+
+  @override
+  String multiviewPinSet(int tile) {
+    return 'Audio pinned to tile $tile';
+  }
+
+  @override
+  String get multiviewPinCleared => 'Audio follows the selected tile';
+
+  @override
+  String get multiviewPinEnded =>
+      'The pinned tile stopped. Audio follows the selected tile.';
+
+  @override
+  String get multiviewPinBeside => 'Open beside current';
+
+  @override
+  String get multiviewPinBesideNote =>
+      '“Open beside current” keeps the channel you are watching, with its sound, and shows this one next to it.';
+
+  @override
+  String multiviewPinBesideNoteChannel(String channel) {
+    return '“Open beside current” keeps ⁨$channel⁩ playing with its sound and shows this channel next to it.';
+  }
+
+  @override
+  String get matchesTitle => 'My matches';
+
+  @override
+  String get matchesEditKeywords => 'Teams & competitions';
+
+  @override
+  String matchesEditKeywordsCount(int count) {
+    return 'Teams & competitions ($count)';
+  }
+
+  @override
+  String get matchesKeywordHint => 'Team or competition name';
+
+  @override
+  String get matchesKeywordExample =>
+      'For example: Al Hilal, الاتحاد, Champions League';
+
+  @override
+  String matchesKeywordRemove(String keyword) {
+    return 'Remove ⁨$keyword⁩';
+  }
+
+  @override
+  String get matchesKeywordInvalid => 'Enter a name of 2 to 60 characters.';
+
+  @override
+  String get matchesKeywordDuplicate => 'That name is already in your list.';
+
+  @override
+  String matchesKeywordFull(int count) {
+    return 'You can save up to $count names. Remove one first.';
+  }
+
+  @override
+  String get matchesKeywordsEmpty => 'No teams or competitions saved yet.';
+
+  @override
+  String get matchesLocalNote =>
+      'Saved on this device only (not synced to your account). Matches are found in the TV guide already downloaded for all your sources. Names are matched as they are written in the guide, so add both the Arabic and the English spelling if your guides use both.';
+
+  @override
+  String get matchesEmptyKeywords =>
+      'Add your favorite teams or competitions to see their matches from the TV guide of all your sources.';
+
+  @override
+  String get matchesNoGuide =>
+      'No TV guide has been downloaded yet. Refresh the guide, or add a guide URL in Settings.';
+
+  @override
+  String get matchesEmptyResults =>
+      'No matches found for your teams and competitions in this period.';
+
+  @override
+  String get matchesRangeWeek => '7 days';
+
+  @override
+  String matchesChannelsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count channels',
+      one: '1 channel',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get matchesChooseChannel => 'Choose a channel';
+
+  @override
+  String get matchesReminderNote =>
+      'Reminders alert only while the app is open.';
+
+  @override
+  String get matchesTruncated =>
+      'Only the soonest matches are shown. Use more specific names to narrow the list.';
+
+  @override
+  String get matchesReload => 'Update list';
+
+  @override
+  String get matchesSearchFailed => 'The TV guide could not be read.';
 }

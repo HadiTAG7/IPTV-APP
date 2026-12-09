@@ -473,6 +473,7 @@ class PlayerFailureCard extends StatelessWidget {
     required this.message,
     required this.retryNode,
     required this.onRetry,
+    this.onAlternatives,
     this.onCopyReport,
     this.details,
     this.onTryOtherFormat,
@@ -484,6 +485,7 @@ class PlayerFailureCard extends StatelessWidget {
   final String? details;
   final FocusNode retryNode;
   final VoidCallback onRetry;
+  final VoidCallback? onAlternatives;
   final VoidCallback? onTryOtherFormat;
 
   /// Copies the playback report; null hides the button.
@@ -557,6 +559,13 @@ class PlayerFailureCard extends StatelessWidget {
                   icon: Icons.copy_all_outlined,
                   label: l10n.playerCopyReport,
                   onSelect: copy,
+                ),
+              if (onAlternatives case final alternatives?)
+                PlayerCardButton(
+                  key: const ValueKey('player-alternatives'),
+                  icon: Icons.swap_calls,
+                  label: l10n.alternativesTitle,
+                  onSelect: alternatives,
                 ),
               if (exitFullscreen != null)
                 PlayerCardButton(

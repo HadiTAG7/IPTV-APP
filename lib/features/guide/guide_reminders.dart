@@ -10,6 +10,9 @@ import '../../core/db/app_db.dart';
 import '../../core/time/clock.dart';
 import '../../epg/epg_models.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../player/connection_budget.dart';
+import '../../player/multiview/multiview_handoff.dart';
+import '../../player/multiview/multiview_tile.dart';
 import '../../player/ui/play_request.dart';
 import '../../player/ui/player_route.dart';
 import '../../sources/models.dart';
@@ -311,8 +314,28 @@ class GuideRemindersController extends Notifier<List<GuideReminder>> {
   }
 }
 
+/// What the user picked when a reminder fired.
+enum GuideReminderDueAction {
+  /// Tune to the reminded channel (closing the player that is open).
+  watch,
+
+  /// Keep the live channel playing and open the reminded one beside it in
+  /// the split screen.
+  beside,
+}
+
 /// Keeps an in-app timer armed for the next upcoming reminder and prompts the
 /// user when it is time to tune in. Kept alive by `IptvApp`.
+///
+/// Reminders only fire while the app is running: there is no system
+/// notification, so a closed app (or a device asleep) stays silent.
+///
+/// While the fullscreen player shows a live channel on a device that has
+/// the split screen (Windows, or an Android TV with enough decoders), the
+/// prompt also offers to open the reminded channel beside it
+/// ([GuideReminderDueAction.beside]): only when both channels fit their
+/// sources' connections ([splitBesideFits]) and the reminder is not for the
+/// channel already playing.
 final guideReminderSchedulerProvider = Provider<GuideReminderScheduler>((ref) {
   final scheduler = GuideReminderScheduler._(ref);
   ref.onDispose(scheduler._dispose);
@@ -411,18 +434,77 @@ class GuideReminderScheduler {
         final navState = _ref.read(navigatorKeyProvider).currentState;
         final context = navState?.overlay?.context ?? navState?.context;
         if (context == null || !context.mounted) continue;
-        final watch = await showGuideReminderDueDialog(
+        final beside = besideFor(reminder);
+        final action = await showGuideReminderDueDialog(
           context,
           reminder: reminder,
           now: _ref.read(clockProvider).now(),
+          offerBeside: beside != null,
+          currentChannel: beside?.current()?.name,
         );
-        if (watch == true && !_disposed) {
-          await _tuneToReminder(reminder);
+        if (_disposed) return;
+        switch (action) {
+          case GuideReminderDueAction.watch:
+            await _tuneToReminder(reminder);
+          case GuideReminderDueAction.beside:
+            await _openBeside(reminder);
+          case null:
+            break;
         }
       }
     } finally {
       _showing = false;
     }
+  }
+
+  /// The player's hand-over to the split screen when [reminder]'s channel
+  /// can open beside the live channel it plays now; else null: no player,
+  /// not live, a device without the split screen, the same channel, or no
+  /// connection free for both.
+  PlayerSplitHandoff? besideFor(GuideReminder reminder) {
+    if (_disposed) return null;
+    final handoff = _ref.read(playerSplitHandoffProvider);
+    final current = handoff?.current();
+    if (handoff == null || current == null) return null;
+    if (current.sourceId == reminder.sourceId &&
+        current.key == reminder.channelKey) {
+      return null;
+    }
+    final fits = splitBesideFits(
+      _ref.read(connectionBudgetProvider),
+      currentSourceId: current.sourceId,
+      besideSourceId: reminder.sourceId,
+    );
+    return fits ? handoff : null;
+  }
+
+  /// Opens the reminded channel beside the one playing (the player hands
+  /// its channel to the split screen's first tile and keeps the sound
+  /// there). Falls back to tuning to it when the player can no longer do
+  /// that (it closed, zapped to that channel or lost the connection while
+  /// the prompt was open).
+  Future<void> _openBeside(GuideReminder reminder) async {
+    final row = await _ref
+        .read(catalogDaoProvider)
+        .channelByKey(reminder.sourceId, reminder.channelKey);
+    if (_disposed) return;
+    final handoff = besideFor(reminder);
+    if (handoff != null) {
+      final beside = row == null
+          ? MultiViewChannel(
+              sourceId: reminder.sourceId,
+              item: PlayableRef(
+                kind: PlayableKind.live,
+                key: reminder.channelKey,
+                title: reminder.channelName,
+              ),
+              name: reminder.channelName,
+              logo: reminder.channelLogo,
+            )
+          : MultiViewChannel.of(reminder.sourceId, row);
+      if (await handoff.openBeside(beside) || _disposed) return;
+    }
+    await _tuneToReminder(reminder);
   }
 
   Future<void> _tuneToReminder(GuideReminder reminder) async {
@@ -459,14 +541,17 @@ class GuideReminderScheduler {
   }
 }
 
-/// Dialog shown when a scheduled programme reminder fires; returns true when
-/// the user chooses to watch the channel now.
-Future<bool?> showGuideReminderDueDialog(
+/// Dialog shown when a scheduled programme reminder fires; returns what the
+/// user chose, or null when dismissed. With [offerBeside] a third action
+/// opens the channel beside the one playing ([currentChannel], when known).
+Future<GuideReminderDueAction?> showGuideReminderDueDialog(
   BuildContext context, {
   required GuideReminder reminder,
   required DateTime now,
+  bool offerBeside = false,
+  String? currentChannel,
 }) {
-  return showDialog<bool>(
+  return showDialog<GuideReminderDueAction>(
     context: context,
     builder: (context) {
       final l10n = AppLocalizations.of(context);
@@ -512,19 +597,40 @@ Future<bool?> showGuideReminderDueDialog(
                 ),
                 style: theme.bodySmall,
               ),
+              if (offerBeside) ...[
+                const SizedBox(height: Spacing.md),
+                Text(
+                  currentChannel == null || currentChannel.isEmpty
+                      ? l10n.multiviewPinBesideNote
+                      : l10n.multiviewPinBesideNoteChannel(currentChannel),
+                  key: const ValueKey('guide-reminder-due-beside-note'),
+                  style: theme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
         actions: [
           TextButton(
             key: const ValueKey('guide-reminder-due-dismiss'),
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => Navigator.of(context).pop(),
             child: Text(l10n.guideReminderDismiss),
           ),
+          if (offerBeside)
+            OutlinedButton.icon(
+              key: const ValueKey('guide-reminder-due-beside'),
+              onPressed: () =>
+                  Navigator.of(context).pop(GuideReminderDueAction.beside),
+              icon: const Icon(Icons.vertical_split),
+              label: Text(l10n.multiviewPinBeside),
+            ),
           FilledButton.icon(
             key: const ValueKey('guide-reminder-due-watch'),
             autofocus: true,
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () =>
+                Navigator.of(context).pop(GuideReminderDueAction.watch),
             icon: const Icon(Icons.play_arrow),
             label: Text(l10n.guideWatchChannel),
           ),

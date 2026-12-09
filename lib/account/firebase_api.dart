@@ -1,6 +1,8 @@
 // One HTTP implementation on Android/TV and Windows: no desktop Firebase SDK.
 import 'dart:convert';
+import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 
 import 'sync_model.dart';
@@ -184,6 +186,82 @@ class FirebaseAccountApi {
       if (e.code == 'NOT_FOUND') return null;
       rethrow;
     }
+  }
+
+  /// A UID-scoped, owner-only envelope under already deployed rules. Its
+  /// deleted=true flag makes EVERY released generic read skip its JSON; it
+  /// never enters sync/export/baseline/Switch account data. Only this method
+  /// reads the payload and returns a message-bound proof, never its key.
+  Future<String> companionProof(AccountSession session, String message) async {
+    if (message.length > 16384) throw const AccountException('INVALID_REQUEST');
+    final recordKey = 'companion_pairing_private_v1:${session.uid}';
+    final url = '$_base/users/${session.uid}/records/${syncId(recordKey)}';
+    for (var attempt = 0; attempt < 4; attempt++) {
+      Map<String, dynamic>? document;
+      try {
+        document = await _request('GET', url, token: session.idToken);
+      } on AccountException catch (e) {
+        if (e.code != 'NOT_FOUND') rethrow;
+      }
+      List<int>? key;
+      if (document != null) {
+        final fields = document['fields'];
+        if (fields is! Map ||
+            fields['key']?['stringValue'] != recordKey ||
+            fields['deleted']?['booleanValue'] != true) {
+          throw const AccountException('INVALID_PAIRING_KEY');
+        }
+        // A legacy re-tombstone can clear JSON. Repair only this reserved
+        // tombstone, guarded by its exact updateTime (never a blind overwrite).
+        try {
+          final payload = jsonDecode(fields['json']['stringValue'] as String);
+          if (payload is Map &&
+              payload['version'] == 1 &&
+              payload['key'] is String &&
+              (payload['key'] as String).length == 44) {
+            final decoded = base64Url.decode(payload['key'] as String);
+            if (decoded.length == 32) key = decoded;
+          }
+        } on Object {
+          /* Cleared or malformed private envelope. */
+        }
+      }
+      if (key == null) {
+        final random = Random.secure();
+        key = List.generate(32, (_) => random.nextInt(256));
+        final version = document?['updateTime'];
+        if (document != null && version is! String) {
+          throw const AccountException('INVALID_PAIRING_KEY');
+        }
+        try {
+          await _request(
+            'PATCH',
+            url,
+            token: session.idToken,
+            query: document == null
+                ? {'currentDocument.exists': false}
+                : {'currentDocument.updateTime': version},
+            data: {
+              'fields': {
+                'key': {'stringValue': recordKey},
+                'json': {
+                  'stringValue': jsonEncode({
+                    'version': 1,
+                    'key': base64UrlEncode(key),
+                  }),
+                },
+                'deleted': {'booleanValue': true},
+              },
+            },
+          );
+        } on AccountException catch (e) {
+          if (e.code == 'CONFLICT') continue;
+          rethrow;
+        }
+      }
+      return Hmac(sha256, key).convert(utf8.encode(message)).toString();
+    }
+    throw const AccountException('CONFLICT');
   }
 
   Future<RemoteState> read(AccountSession session) async {
