@@ -596,7 +596,7 @@ class PlayerSession extends ChangeNotifier {
   Future<void> _startVod({required bool askResume, Duration? startAt}) async {
     final item = _request.item;
     var start = startAt ?? _request.startAt;
-    if (start == null) {
+    if (start == null && !_request.isCatchup) {
       ProgressRow? saved;
       try {
         saved = await db.progressDao.progressFor(sourceId, item.kind, item.key);
@@ -639,6 +639,10 @@ class PlayerSession extends ChangeNotifier {
     _notify();
     final StreamRequest stream;
     try {
+      if (_request.isCatchup) {
+        await source.prepareCatchup(db.sourcesDao);
+        if (seq != _tuneSeq || isClosed) return;
+      }
       stream = source.adapter.resolve(_request.item, startAt: startAt);
     } on Object catch (e) {
       _log.warn('Player: cannot resolve title: ${source.redactText('$e')}');

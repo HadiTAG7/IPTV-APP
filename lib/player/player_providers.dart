@@ -22,6 +22,7 @@ import '../core/platform/window_fullscreen.dart';
 import '../sources/models.dart';
 import '../sources/source_adapter.dart';
 import '../sources/source_repository.dart';
+import '../sources/xtream/xtream_adapter.dart';
 import 'engine/engine_factory.dart';
 import 'engine/engine_policy.dart';
 import 'session/playback_controller.dart';
@@ -331,6 +332,29 @@ class PlayerSource {
 
   /// [text] with URL credentials and this source's secrets masked.
   String redactText(String text) => redact(text, secrets: secrets);
+
+  /// Prepares the panel clock before resolving an archive URL. Sources
+  /// synced before timezone storage was added learn it on their first replay.
+  Future<void> prepareCatchup(SourcesDao sources) async {
+    final panel = adapter;
+    if (panel is! XtreamAdapter || panel.serverTimezone != null) return;
+    final saved = await sources.panelTimezone(row.id);
+    if (saved != null) {
+      panel.serverTimezone = saved;
+      return;
+    }
+    try {
+      final info = await panel.verify();
+      await sources.savePanelTimezone(
+        row.id,
+        panel.config.url,
+        info.serverTimezone,
+      );
+    } on SourceFailure {
+      // The stream endpoint can still work if the account API is unavailable.
+      // Resolve in UTC for this attempt and retry discovery on the next replay.
+    }
+  }
 
   /// The stream of the live channel [ref]; [ext] (`ts` or `m3u8`) replaces
   /// its container (the player's "Try other format").

@@ -3,6 +3,7 @@
 // right in LTR, right to left in RTL.
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
@@ -152,6 +153,8 @@ class GuideRowPainter extends CustomPainter {
     required this.noInfoLabel,
     this.focusedIndex,
     this.gridFocused = false,
+    this.catchupCutoff,
+    this.remindedStarts = const {},
   });
 
   /// Null while the row's programmes are loading (nothing but the now line
@@ -165,6 +168,14 @@ class GuideRowPainter extends CustomPainter {
   final String noInfoLabel;
   final int? focusedIndex;
   final bool gridFocused;
+
+  /// Earliest programme start instant covered by this channel's Xtream archive
+  /// window; null when the channel does not support catch-up.
+  final DateTime? catchupCutoff;
+
+  /// UTC epoch-second start times of programmes on this channel that have a
+  /// reminder set.
+  final Set<int> remindedStarts;
 
   static const _gapX = 2.0;
   static const _gapY = 3.0;
@@ -235,22 +246,39 @@ class GuideRowPainter extends CustomPainter {
     final textWidth = rect.width - 2 * _pad;
     if (textWidth < 12) return;
     final programme = slot.programme;
+    final cutoff = catchupCutoff;
+    final catchupPlayable =
+        past &&
+        programme != null &&
+        cutoff != null &&
+        programme.stop.isAfter(programme.start) &&
+        !programme.start.isBefore(cutoff);
+    final reminded =
+        programme != null &&
+        remindedStarts.contains(
+          programme.start.toUtc().millisecondsSinceEpoch ~/ 1000,
+        );
     final titleColor = filled
         ? style.onFocused
         : slot.isGap
         ? style.gapText
+        : catchupPlayable
+        ? style.title.color
         : past
         ? style.pastText
         : style.title.color;
     final title = programme?.title ?? noInfoLabel;
     final titleTop = rect.top + _pad - 2;
+    final badgeReserve = (reminded || catchupPlayable) && textWidth > 32
+        ? 14.0
+        : 0.0;
     final titleHeight = _drawText(
       canvas,
       title,
       style.title.copyWith(color: titleColor),
       rect,
       titleTop,
-      textWidth,
+      textWidth - badgeReserve,
     );
     if (programme != null) {
       final time = timeFormat.format(programme.start.toLocal());
@@ -260,8 +288,36 @@ class GuideRowPainter extends CustomPainter {
         style.time.copyWith(color: filled ? style.onFocused : style.time.color),
         rect,
         titleTop + titleHeight + 2,
-        textWidth,
+        textWidth - badgeReserve,
       );
+    }
+    if ((reminded || catchupPlayable) && rect.width >= 24) {
+      final markX = textDirection == TextDirection.rtl
+          ? rect.left + _pad + 4
+          : rect.right - _pad - 4;
+      final markColor = filled ? style.onFocused : style.focused;
+      if (reminded) {
+        canvas.drawCircle(
+          Offset(markX, rect.top + _pad + 4),
+          4,
+          Paint()..color = markColor,
+        );
+      }
+      if (catchupPlayable) {
+        final arcPaint = Paint()
+          ..color = markColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..strokeCap = StrokeCap.round;
+        final center = Offset(markX, rect.bottom - _pad - 4);
+        canvas.drawArc(
+          Rect.fromCircle(center: center, radius: 4.2),
+          -math.pi * 0.25,
+          math.pi * 1.45,
+          false,
+          arcPaint,
+        );
+      }
     }
   }
 
@@ -300,7 +356,9 @@ class GuideRowPainter extends CustomPainter {
       !identical(old.timeFormat, timeFormat) ||
       old.noInfoLabel != noInfoLabel ||
       old.focusedIndex != focusedIndex ||
-      old.gridFocused != gridFocused;
+      old.gridFocused != gridFocused ||
+      old.catchupCutoff != catchupCutoff ||
+      !setEquals(old.remindedStarts, remindedStarts);
 }
 
 /// Paints the time header: a label and a tick at every half hour of the

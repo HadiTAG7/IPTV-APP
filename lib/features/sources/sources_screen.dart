@@ -9,6 +9,7 @@ import '../../app/home_shell.dart' show describeSourceError;
 import '../../app/providers.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../sources/models.dart';
+import '../../sources/source_consolidation.dart';
 import '../../sources/source_repository.dart';
 import '../../sources/sync/sync_progress.dart';
 import '../../theme/tokens.dart';
@@ -25,7 +26,10 @@ const kExpiryWarningDays = 7;
 /// Source management: every saved source with its type, last import,
 /// account state (expiry warning within [kExpiryWarningDays] days) and item
 /// counts, and the actions Set active, Refresh (with inline progress,
-/// cancellable), Edit, Delete (confirmed) and Add source.
+/// cancellable), Edit, Renew subscription (an expired, expiring or refused
+/// account), Delete (confirmed) and Add source. Sources saved more than once
+/// show a banner that merges them (confirmed) without losing lists, and a
+/// sync that re-linked channels under new numbers says so on the card.
 ///
 /// Body content only: opened from Settings and the phone's More page as a
 /// pushed page that provides the app bar.
@@ -38,6 +42,10 @@ class SourcesScreen extends ConsumerStatefulWidget {
 
 class _SourcesScreenState extends ConsumerState<SourcesScreen> {
   var _deleting = false;
+  var _merging = false;
+
+  /// The duplicate banner was dismissed on this visit.
+  var _duplicatesDismissed = false;
 
   /// Each card's Refresh button, where focus goes after the card's Set
   /// active button disappears or a card is deleted.
@@ -132,10 +140,79 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
     }
   }
 
+  void _snack(String text) =>
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _mergeDuplicates(List<DuplicateSourceGroup> groups) async {
+    if (_merging || groups.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => MergeDuplicatesDialog(groups: groups),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _merging = true);
+    final consolidator = ref.read(sourceConsolidatorProvider);
+    final log = ref.read(ringLogProvider);
+    final l10n = AppLocalizations.of(context);
+    try {
+      for (final group in groups) {
+        await consolidator.merge(group);
+      }
+      if (!mounted) return;
+      ref.invalidate(duplicateSourcesProvider);
+      _snack(l10n.sourcesMergeDone);
+      final active = ref.read(activeSourceIdProvider);
+      if (active != null) _focusRefreshAfterBuild(active);
+    } on Object catch (e) {
+      log.warn('Merging duplicate sources failed: $e');
+      if (mounted) _snack(l10n.commonErrorGeneric);
+    } finally {
+      if (mounted) setState(() => _merging = false);
+    }
+  }
+
+  Future<void> _renew(SourceView s, List<SourceView> all) async {
+    final others = [
+      for (final o in all)
+        if (o.id != s.id) o,
+    ];
+    final choice = await showDialog<RenewChoice>(
+      context: context,
+      builder: (_) => RenewSourceDialog(canMove: others.isNotEmpty),
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case RenewChoice.editLogin:
+        await _edit(s);
+      case RenewChoice.moveLists:
+        final target = await showDialog<int>(
+          context: context,
+          builder: (_) => MoveListsDialog(from: s, targets: others),
+        );
+        if (target == null || !mounted) return;
+        final consolidator = ref.read(sourceConsolidatorProvider);
+        final log = ref.read(ringLogProvider);
+        final l10n = AppLocalizations.of(context);
+        try {
+          final report = await consolidator.moveUserData(s.id, target);
+          if (mounted) _snack(l10n.sourcesRenewMoveDone(report.unmatched));
+        } on Object catch (e) {
+          log.warn('Copying lists of source ${s.id} failed: $e');
+          if (mounted) _snack(l10n.commonErrorGeneric);
+        }
+      case null:
+        return;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final sources = ref.watch(sourcesProvider);
+    final duplicates = _duplicatesDismissed
+        ? const <DuplicateSourceGroup>[]
+        : ref.watch(duplicateSourcesProvider).value ?? const [];
     final activeId = ref.watch(activeSourceIdProvider);
     final pushed = _pushed;
     final tv = FormFactorScope.isTv(context);
@@ -185,6 +262,14 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
               child: addButton,
             ),
             const SizedBox(height: Spacing.md),
+            if (duplicates.isNotEmpty) ...[
+              _DuplicatesBanner(
+                busy: _merging,
+                onMerge: () => unawaited(_mergeDuplicates(duplicates)),
+                onDismiss: () => setState(() => _duplicatesDismissed = true),
+              ),
+              const SizedBox(height: Spacing.md),
+            ],
             for (final s in list)
               Padding(
                 key: ValueKey('source-${s.id}'),
@@ -197,6 +282,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                   onSetActive: () => unawaited(_setActive(s)),
                   onRefresh: () => _refresh(s),
                   onEdit: () => unawaited(_edit(s)),
+                  onRenew: () => unawaited(_renew(s, list)),
                   onDelete: () => unawaited(_delete(s)),
                 ),
               ),
@@ -216,6 +302,7 @@ class _SourceCard extends ConsumerWidget {
     required this.onSetActive,
     required this.onRefresh,
     required this.onEdit,
+    required this.onRenew,
     required this.onDelete,
   });
 
@@ -226,6 +313,7 @@ class _SourceCard extends ConsumerWidget {
   final VoidCallback onSetActive;
   final VoidCallback onRefresh;
   final VoidCallback onEdit;
+  final VoidCallback onRenew;
   final VoidCallback onDelete;
 
   @override
@@ -295,6 +383,22 @@ class _SourceCard extends ConsumerWidget {
       ),
       _ => null,
     };
+    final refused = switch (status) {
+      SyncFailed(cancelled: false, :final error?) => switch (error.reason) {
+        VerifyErrorReason.authFailed ||
+        VerifyErrorReason.expired ||
+        VerifyErrorReason.banned ||
+        VerifyErrorReason.disabled => true,
+        _ => false,
+      },
+      _ => false,
+    };
+    final renew =
+        s.kind != SourceKind.m3uFile && (refused || _renewable(s, now));
+    final repaired = switch (status) {
+      SyncDone(:final progress) => progress,
+      _ => null,
+    };
 
     return Container(
       padding: const EdgeInsets.all(Spacing.md),
@@ -358,6 +462,24 @@ class _SourceCard extends ConsumerWidget {
               style: theme.textTheme.bodySmall,
             ),
           ],
+          if (repaired != null && repaired.relinked > 0) ...[
+            const SizedBox(height: Spacing.xs),
+            Text(
+              l10n.sourcesRelinked(repaired.relinked),
+              key: ValueKey('source-$id-relinked'),
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+          if (repaired != null && repaired.unmatched > 0) ...[
+            const SizedBox(height: Spacing.xs),
+            Text(
+              l10n.sourcesUnmatched(repaired.unmatched),
+              key: ValueKey('source-$id-unmatched'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
           if (failure != null) ...[
             const SizedBox(height: Spacing.xs),
             Text(
@@ -391,6 +513,14 @@ class _SourceCard extends ConsumerWidget {
                 label: running ? l10n.importCancel : l10n.settingsRefresh,
                 onSelect: onRefresh,
               ),
+              if (renew)
+                TvButton(
+                  key: ValueKey('source-$id-renew'),
+                  height: 36,
+                  icon: Icons.autorenew,
+                  label: l10n.sourcesRenew,
+                  onSelect: onRenew,
+                ),
               TvButton(
                 key: ValueKey('source-$id-edit'),
                 height: 36,
@@ -445,6 +575,224 @@ class DeleteSourceDialog extends ConsumerWidget {
           style: TextButton.styleFrom(foregroundColor: AppColors.error),
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(l10n.commonDelete),
+        ),
+      ],
+    );
+  }
+}
+
+/// Whether [s]'s account is refused, expired or expires within
+/// [kExpiryWarningDays] days.
+bool _renewable(SourceView s, DateTime now) {
+  switch (s.accountStatus) {
+    case AccountStatus.expired ||
+        AccountStatus.banned ||
+        AccountStatus.disabled:
+      return true;
+    case AccountStatus.active || AccountStatus.unknown:
+      final expires = s.expiresAt;
+      return expires != null &&
+          expires.difference(now).inDays < kExpiryWarningDays;
+  }
+}
+
+/// Says that the same subscription is saved more than once, with Merge.
+class _DuplicatesBanner extends StatelessWidget {
+  const _DuplicatesBanner({
+    required this.busy,
+    required this.onMerge,
+    required this.onDismiss,
+  });
+
+  final bool busy;
+  final VoidCallback onMerge;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Container(
+      key: const ValueKey('sources-duplicates'),
+      padding: const EdgeInsets.all(Spacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: Radii.mdAll,
+        border: Border.all(color: AppColors.warning),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.copy_all_outlined, color: AppColors.warning),
+              const SizedBox(width: Spacing.sm),
+              Expanded(
+                child: Text(
+                  l10n.sourcesDuplicatesTitle,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Spacing.xs),
+          Text(l10n.sourcesDuplicatesBody, style: theme.textTheme.bodyMedium),
+          const SizedBox(height: Spacing.md),
+          Wrap(
+            spacing: Spacing.sm,
+            runSpacing: Spacing.sm,
+            children: [
+              TvButton(
+                key: const ValueKey('sources-merge'),
+                height: 36,
+                icon: Icons.merge_type,
+                label: l10n.sourcesMergeDuplicates,
+                busy: busy,
+                onSelect: onMerge,
+              ),
+              TvButton(
+                key: const ValueKey('sources-duplicates-dismiss'),
+                height: 36,
+                icon: Icons.close,
+                label: l10n.commonCancel,
+                onSelect: onDismiss,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lists what merging [groups] keeps and removes; pops true to merge.
+/// Cancel has the focus. On a device linked to an account it says that
+/// the removed copies leave the other devices too.
+class MergeDuplicatesDialog extends ConsumerWidget {
+  const MergeDuplicatesDialog({super.key, required this.groups});
+
+  final List<DuplicateSourceGroup> groups;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final account = ref.watch(accountViewProvider).value;
+    final synced = account != null && (account.linked || account.email != null);
+    return AlertDialog(
+      title: Text(l10n.sourcesMergeTitle),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final group in groups) ...[
+              Text(
+                l10n.sourcesMergeKeep(group.keep.name),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              for (final other in group.others)
+                Text(l10n.sourcesMergeRemove(other.name)),
+              const SizedBox(height: Spacing.sm),
+            ],
+            Text(l10n.sourcesMergeExplain),
+            if (synced) ...[
+              const SizedBox(height: Spacing.sm),
+              Text(l10n.sourcesMergeSyncedNote),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const ValueKey('merge-cancel'),
+          autofocus: true,
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l10n.commonCancel),
+        ),
+        TextButton(
+          key: const ValueKey('merge-confirm'),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(l10n.sourcesMerge),
+        ),
+      ],
+    );
+  }
+}
+
+/// What the user picked in [RenewSourceDialog].
+enum RenewChoice { editLogin, moveLists }
+
+/// Explains that lists survive a renewal, and offers to update the login
+/// or (with [canMove]) to copy the lists to another source.
+class RenewSourceDialog extends StatelessWidget {
+  const RenewSourceDialog({super.key, required this.canMove});
+
+  final bool canMove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.sourcesRenew),
+      content: Text(l10n.sourcesRenewBody),
+      actions: [
+        TextButton(
+          key: const ValueKey('renew-cancel'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.commonCancel),
+        ),
+        if (canMove)
+          TextButton(
+            key: const ValueKey('renew-move'),
+            onPressed: () => Navigator.of(context).pop(RenewChoice.moveLists),
+            child: Text(l10n.sourcesRenewMoveLists),
+          ),
+        TextButton(
+          key: const ValueKey('renew-edit'),
+          autofocus: true,
+          onPressed: () => Navigator.of(context).pop(RenewChoice.editLogin),
+          child: Text(l10n.sourcesRenewEditLogin),
+        ),
+      ],
+    );
+  }
+}
+
+/// Picks the source that receives a copy of [from]'s lists; pops its id.
+class MoveListsDialog extends StatelessWidget {
+  const MoveListsDialog({super.key, required this.from, required this.targets});
+
+  final SourceView from;
+  final List<SourceView> targets;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.sourcesRenewMoveTitle(from.name)),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, t) in targets.indexed)
+              TextButton(
+                key: ValueKey('move-to-${t.id}'),
+                autofocus: i == 0,
+                style: TextButton.styleFrom(
+                  alignment: AlignmentDirectional.centerStart,
+                ),
+                onPressed: () => Navigator.of(context).pop(t.id),
+                child: BidiText(t.name),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const ValueKey('move-cancel'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.commonCancel),
         ),
       ],
     );

@@ -172,7 +172,8 @@ void main() {
       final port = server.port;
       await server.close(force: true);
       final source = HttpByteSource(
-        createDio(connectTimeout: const Duration(seconds: 2)),
+        // Allow the OS to report refusal before Dio's connection deadline.
+        createDio(),
         'http://127.0.0.1:$port/list.m3u',
       );
       await expectLater(

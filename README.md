@@ -18,11 +18,17 @@ Status: under active development; features land milestone by milestone (see the 
   `https://github.com/HadiTAG7/IPTV-APP/releases/latest/download/iptv-player-universal.apk`
 - **الأدلة**: [طريقة التثبيت](docs/INSTALL_AR.md) · [المصادر النظامية](docs/LEGAL_SOURCES_AR.md) · [قائمة فحص الجهاز](docs/DEVICE_QA_AR.md)
 
+تجد في دليل البرامج البحث بالعربية والتذكيرات أثناء فتح التطبيق وإعادة البرامج المكتملة لقنوات Xtream التي تدعم الأرشيف، حتى سبعة أيام بحسب المزوّد. لتشغيل آخر قناة تلقائيًا، افتح «الإعدادات» ثم «المشغّل». ومن «المصادر» تقدر تحدّث بيانات الاشتراك وتنسخ قوائمك إلى مصدر بديل.
+
 ## Features
 
 - Live TV with categories, favourites, recents and search (Arabic/Latin-normalised).
 - In-player channel panel (OK while watching): browse every list and switch channel, or list, without leaving the player.
 - EPG from Xtream `xmltv.php`, M3U `url-tvg` or a manual XMLTV URL: now/next and a guide grid.
+- Browse the guide by custom channel list, search in Arabic or English, and set reminders that appear while the app is open. Replay completed programmes on Xtream channels with an archive, within the provider's window and up to seven days.
+- In Settings → Player, turn on **Play last channel on startup** to reopen the most recent available channel from your active source.
+- On compatible Android TVs, watch two live channels side by side and use the remote to select the audio. Android phones and tablets with picture-in-picture support can keep playing video when you press Home.
+- Renew a source from the Sources screen, copy your channel lists to a replacement subscription, or merge duplicate subscriptions. When channel IDs change, the app uses saved guide IDs and names to find a unique match.
 - Movies and series with seasons, episodes, resume and next-episode countdown.
 - Several sources (M3U URL, M3U file, Xtream Codes) with switching.
 - Two player engines behind one interface: ExoPlayer (`video_player`) and mpv (`media_kit`), with automatic fallback and a per-channel "Switch player".

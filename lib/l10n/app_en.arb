@@ -197,6 +197,56 @@
       }
     }
   },
+  "guideYesterday": "Yesterday",
+  "guideCatchup": "Catch-up",
+  "guideWatchCatchup": "Watch catch-up",
+  "guideCatchupExpired": "Outside the {days, plural, =1{1-day} other{{days}-day}} catch-up window",
+  "@guideCatchupExpired": {
+    "description": "Shown in programme details when a past programme on a catch-up channel is older than its archive window.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "guideSearch": "Search guide",
+  "guideSearchHint": "Search programmes by title or description",
+  "guideSearchEmpty": "No programmes match “⁨{query}⁩”",
+  "@guideSearchEmpty": {
+    "description": "{query} is wrapped in U+2068/U+2069 (first-strong isolate) so text in either script keeps its own direction.",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "guideSearchUpcoming": "Upcoming",
+  "guideSearchPast": "Earlier",
+  "guideReminders": "Reminders",
+  "guideRemindersCount": "Reminders ({count})",
+  "@guideRemindersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "guideSetReminder": "Set reminder",
+  "guideRemoveReminder": "Remove reminder",
+  "guideReminderSet": "Reminder set for “⁨{title}⁩”",
+  "@guideReminderSet": {
+    "description": "{title} is wrapped in U+2068/U+2069 (first-strong isolate) so text in either script keeps its own direction.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "guideReminderRemoved": "Reminder removed",
+  "guideRemindersEmpty": "No reminders set yet. Choose an upcoming programme in the guide to set one.",
+  "guideReminderDueTitle": "Programme starting",
+  "guideReminderDismiss": "Dismiss",
+  "guideReminderBadge": "Reminder",
   "vodContinueWatching": "Continue watching",
   "vodPlay": "Play",
   "vodResumeFrom": "Resume from {time}",
@@ -330,9 +380,12 @@
   "@viewerInUseOtherWindow": {
     "description": "Separate player window, after Retry: the channel can't play again because another separate window now uses the subscription's connection."
   },
+  "playerPictureInPicture": "Picture-in-picture",
+  "playerPipUnavailable": "Picture-in-picture is unavailable. Check the app’s picture-in-picture permission in Android settings.",
+  "multiviewRemoteHint": "Left or right selects a tile and its audio. OK opens it. Down shows channel options.",
   "playerSplitScreen": "Split screen",
   "@playerSplitScreen": {
-    "description": "Desktop player OSD button, options entry and title of the split screen: watch 2 or 4 live channels at once in tiles of the app's window."
+    "description": "Live player action and split-screen title on desktop and Android TV."
   },
   "multiviewAddChannel": "Add channel",
   "@multiviewAddChannel": {
@@ -501,6 +554,7 @@
   "settingsLiteMode": "Lite mode",
   "settingsLiteModeHint": "Smaller buffers and fewer images for devices with 2 GB of RAM or less.",
   "settingsPlayer": "Player",
+  "settingsPlayLastChannelOnStart": "Play last channel on startup",
   "settingsLiveEngine": "Live engine",
   "settingsVodEngine": "VOD engine",
   "engineAuto": "Auto",
@@ -670,6 +724,72 @@
   "sourcesImportSaving": "Saving…",
   "sourcesImportCancelled": "Import cancelled.",
   "sourcesNeverImported": "Not imported yet",
+  "sourcesDuplicatesTitle": "Duplicate sources",
+  "sourcesDuplicatesBody": "The same subscription is saved more than once. Merge the copies to keep one source with all your lists and favorites.",
+  "sourcesMergeDuplicates": "Merge duplicates",
+  "sourcesMergeTitle": "Merge duplicate sources?",
+  "sourcesMergeKeep": "Keep “⁨{name}⁩”",
+  "@sourcesMergeKeep": {
+    "description": "Which source of a duplicate group stays. {name} is wrapped in U+2068/U+2069 (first-strong isolate).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sourcesMergeRemove": "Merge in and remove “⁨{name}⁩”",
+  "@sourcesMergeRemove": {
+    "description": "A duplicate copy that is merged into the kept source and then removed. {name} is wrapped in U+2068/U+2069.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sourcesMergeExplain": "Lists, favorites, watch progress and hidden categories move to the source that stays.",
+  "sourcesMergeSyncedNote": "The removed copies are removed from your other devices too.",
+  "sourcesMerge": "Merge",
+  "sourcesMergeDone": "Duplicates merged. Your lists and favorites were kept.",
+  "sourcesRenew": "Renew subscription",
+  "sourcesRenewBody": "Enter the new login details from your provider. Your lists and favorites stay, and channels that come back under a new number are re-linked automatically.",
+  "sourcesRenewEditLogin": "Update login details",
+  "sourcesRenewMoveLists": "Copy my lists to another source",
+  "sourcesRenewMoveTitle": "Copy lists of “⁨{name}⁩” to:",
+  "@sourcesRenewMoveTitle": {
+    "description": "Title of the picker of the source that receives a copy of the channel lists and live favorites of {name} (an expired or replaced subscription). {name} is wrapped in U+2068/U+2069.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sourcesRenewMoveDone": "{count, plural, =0{Channel lists copied. Your viewing history stays on the original source.} =1{Lists copied. 1 channel has no match yet and shows as unavailable.} other{Lists copied. {count} channels have no match yet and show as unavailable.}}",
+  "@sourcesRenewMoveDone": {
+    "description": "After copying lists to a renewed source; {count} is the number of channels with no match in its catalog.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sourcesRelinked": "{count, plural, =1{1 channel in your lists got a new number and was re-linked.} other{{count} channels in your lists got a new number and were re-linked.}}",
+  "@sourcesRelinked": {
+    "description": "After a sync: favorites and list entries re-linked to the same channel under its new key.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sourcesUnmatched": "{count, plural, =1{1 channel in your lists is not offered right now.} other{{count} channels in your lists are not offered right now.}}",
+  "@sourcesUnmatched": {
+    "description": "After a sync: favorites and list entries whose channel is missing and has no single match; they stay and show as unavailable.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "lanNewCode": "New code",
   "liveShowHiddenCategories": "Show hidden categories",
   "liveMoreOptions": "More options",

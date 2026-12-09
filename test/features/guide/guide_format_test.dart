@@ -95,8 +95,10 @@ void main() {
     final now = at(18, 47);
     expect(guideDayLabel(en, 'en', at(23, 59), now), en.guideToday);
     expect(guideDayLabel(ar, 'ar', at(0, 30, 16), now), ar.guideTomorrow);
+    expect(guideDayLabel(en, 'en', at(17, 0, 14), now), en.guideYesterday);
+    expect(guideDayLabel(ar, 'ar', at(17, 0, 14), now), ar.guideYesterday);
     expect(guideDayLabel(en, 'en', at(9, 0, 17), now), 'Sat, Oct 17');
-    expect(guideDayLabel(en, 'en', at(17, 0, 14), now), 'Wed, Oct 14');
+    expect(guideDayLabel(en, 'en', at(17, 0, 13), now), 'Tue, Oct 13');
   });
 
   test('local day boundaries', () {

@@ -6,9 +6,11 @@ import 'package:iptv_player/app/home_shell.dart';
 import 'package:iptv_player/app/providers.dart';
 import 'package:iptv_player/app/shell_phone.dart';
 import 'package:iptv_player/app/shell_tv.dart';
+import 'package:iptv_player/features/live/live_actions.dart';
 import 'package:iptv_player/features/live/live_screen.dart';
 import 'package:iptv_player/features/onboarding/onboarding_screen.dart';
 import 'package:iptv_player/l10n/gen/app_localizations.dart';
+import 'package:iptv_player/sources/models.dart';
 
 import 'app_harness.dart';
 
@@ -38,6 +40,52 @@ void main() {
     expect(find.byType(OnboardingScreen), findsOneWidget);
     await disposeApp(tester, db);
   });
+
+  for (final enabled in [false, true]) {
+    testWidgets(
+      'last-channel startup enabled=$enabled uses the active catalog once',
+      (tester) async {
+        final db = openAppTestDb();
+        final first = await addTestSource(db);
+        final active = await addTestSource(db, name: 'Active');
+        await db.sourcesDao.setActive(active);
+        for (final id in [first, active]) {
+          final generation = await db.catalogDao.beginGeneration(id);
+          await db.catalogDao.upsertChannels(id, generation, [
+            ChannelData(key: 'live-$id', name: 'News'),
+          ]);
+          await db.catalogDao.commitGeneration(id, generation);
+          await db.recentDao.markRecent(id, 'live-$id');
+          await db.recentDao.markRecent(id, 'removed');
+          // A synced recent may reappear in a catalog import still in progress.
+          final pending = await db.catalogDao.beginGeneration(id);
+          await db.catalogDao.upsertChannels(id, pending, [
+            const ChannelData(key: 'importing', name: 'Still importing'),
+          ]);
+          await db.recentDao.markRecent(id, 'importing');
+        }
+        final opened = <String>[];
+        await pumpApp(
+          tester,
+          db: db,
+          fakePages: true,
+          settings: AppSettings(playLastChannelOnStart: enabled),
+          overrides: [
+            playerLauncherProvider.overrideWithValue((_, request) async {
+              opened.add(request.item.key);
+            }),
+          ],
+        );
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(HomeShell)),
+        );
+        await container.read(activeSourceIdProvider.notifier).select(first);
+        await settle(tester);
+        expect(opened, enabled ? ['live-$active'] : isEmpty);
+        await disposeApp(tester, db);
+      },
+    );
+  }
 
   testWidgets('one source on a TV opens the rail shell in Arabic', (
     tester,

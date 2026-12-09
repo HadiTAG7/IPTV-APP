@@ -1,4 +1,6 @@
 import 'package:dio/dio.dart';
+import 'package:timezone/data/latest_all.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/net/http.dart';
 import '../../core/time/clock.dart';
@@ -46,6 +48,9 @@ class XtreamAdapter implements SourceAdapter {
   /// from storage when the adapter is built only for playback.
   List<String> allowedFormats;
 
+  /// IANA name reported by the panel. Null until account metadata is loaded.
+  String? serverTimezone;
+
   XtreamUrls get urls => client.urls;
 
   @override
@@ -54,13 +59,25 @@ class XtreamAdapter implements SourceAdapter {
     movies: true,
     series: true,
     shortEpg: true,
+    catchup: true,
   );
 
   @override
   Future<AccountInfo> verify() async {
     final info = await client.authenticate();
     allowedFormats = info.allowedFormats;
+    serverTimezone = info.serverTimezone ?? 'UTC';
     return info;
+  }
+
+  DateTime _panelTime(DateTime instant) {
+    final name = serverTimezone?.trim();
+    if (name == null || name.isEmpty || name == 'UTC') return instant.toUtc();
+    if (!tz.timeZoneDatabase.isInitialized) tzdata.initializeTimeZones();
+    final location = tz.timeZoneDatabase.locations[name];
+    return location == null
+        ? instant.toUtc()
+        : tz.TZDateTime.from(instant, location);
   }
 
   @override
@@ -156,8 +173,17 @@ class XtreamAdapter implements SourceAdapter {
     final String url;
     switch (ref.kind) {
       case PlayableKind.live:
-        ext = liveExt(ref.ext);
-        url = urls.live(ref.key, ext);
+        if (ref.isCatchup) {
+          ext = 'ts';
+          url = urls.timeshift(
+            ref.key,
+            ref.catchupDurationMin!,
+            _panelTime(ref.catchupStart!),
+          );
+        } else {
+          ext = liveExt(ref.ext);
+          url = urls.live(ref.key, ext);
+        }
       case PlayableKind.movie:
         ext = _ext(ref.ext);
         url = urls.movie(ref.key, ext);
@@ -176,6 +202,7 @@ class XtreamAdapter implements SourceAdapter {
         ...ref.headers,
       },
       isHls: ext == 'm3u8',
+      isCatchup: ref.isCatchup,
       startAt: startAt,
       title: ref.title,
     );

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../sources/models.dart';
+import '../../sources/source_consolidation.dart';
 import '../../sources/source_repository.dart';
 
 /// A playlist file picked on the device.
@@ -92,3 +93,22 @@ final sourceCountsProvider = FutureProvider.autoDispose
 /// The counts key of [source].
 ({int id, int generation, DateTime? syncedAt}) countsKeyOf(SourceView s) =>
     (id: s.id, generation: s.generation, syncedAt: s.lastSyncAt);
+
+/// Finds and merges duplicate sources and moves lists between sources.
+final sourceConsolidatorProvider = Provider<SourceConsolidator>(
+  (ref) => SourceConsolidator(
+    ref.watch(databaseProvider),
+    ref.watch(sourceRepositoryProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// Saved sources that are the same subscription or playlist; checked again
+/// whenever the saved sources change.
+final duplicateSourcesProvider =
+    FutureProvider.autoDispose<List<DuplicateSourceGroup>>((ref) async {
+      final consolidator = ref.watch(sourceConsolidatorProvider);
+      final sources = await ref.watch(sourcesProvider.future);
+      if (sources.length < 2) return const [];
+      return consolidator.findDuplicates();
+    });

@@ -55,9 +55,9 @@ class FakeViewerProcess implements ViewerProcess {
       received.add(m);
       if (m is CloseMessage && obeysClose) exit(0);
     });
+    // As in the viewer app, leave the socket available for the next message.
     c.send(HelloMessage(token: token ?? args.token));
     if (ready) c.send(const ReadyMessage());
-    await c.flush();
   }
 
   void send(ViewerMessage message) => channel!.send(message);

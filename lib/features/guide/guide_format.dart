@@ -31,7 +31,7 @@ DateTime _day(DateTime t) => DateTime(t.year, t.month, t.day);
   );
 }
 
-/// "Today", "Tomorrow" or a short date for the local day of [t].
+/// "Yesterday", "Today", "Tomorrow" or a short date for the local day of [t].
 String guideDayLabel(
   AppLocalizations l10n,
   String locale,
@@ -41,6 +41,9 @@ String guideDayLabel(
   final day = _day(t.toLocal());
   final today = _day(now.toLocal());
   if (day == today) return l10n.guideToday;
+  if (day == DateTime(today.year, today.month, today.day - 1)) {
+    return l10n.guideYesterday;
+  }
   if (day == DateTime(today.year, today.month, today.day + 1)) {
     return l10n.guideTomorrow;
   }

@@ -118,6 +118,7 @@ void main() {
       expect(row.accountStatus, AccountStatus.active);
       expect(row.maxConnections, 1);
       expect(row.allowedFormats, containsAll(['ts', 'm3u8']));
+      expect(await db.sourcesDao.panelTimezone(id), 'Asia/Riyadh');
       expect(row.expiresAt, isNotNull);
       expect(row.lastSyncAt, clock.now());
       expect(row.generation, greaterThan(0));

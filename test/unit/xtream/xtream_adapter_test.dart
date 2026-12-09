@@ -86,7 +86,7 @@ void main() {
     expect(caps.movies, isTrue);
     expect(caps.series, isTrue);
     expect(caps.shortEpg, isTrue);
-    expect(caps.catchup, isFalse);
+    expect(caps.catchup, isTrue);
   });
 
   test('verify authenticates and remembers allowed formats', () async {
@@ -890,6 +890,62 @@ void main() {
         config: _config.copyWith(userAgent: '', referer: ''),
       ).resolve(const PlayableRef(kind: PlayableKind.live, key: '1'));
       expect(r.headers, {'User-Agent': kDefaultUserAgent});
+    });
+
+    test('verified Riyadh panel uses its wall clock for catch-up', () async {
+      final adapter = makeAdapter(fullPanel());
+      await adapter.verify();
+      final r = adapter.resolve(
+        PlayableRef(
+          kind: PlayableKind.live,
+          key: '101',
+          title: 'Evening News',
+          catchupStart: DateTime.utc(2026, 10, 15, 22, 30),
+          catchupDurationMin: 60,
+        ),
+      );
+      expect(r.url, '$_base/timeshift/$_u/$_p/60/2026-10-16:01-30/101.ts');
+      expect(r.isCatchup, isTrue);
+      expect(r.isLive, isFalse);
+      expect(r.isHls, isFalse);
+      expect(r.title, 'Evening News');
+    });
+
+    test('catch-up uses the DST rule at the programme instant', () {
+      final adapter = makeAdapter(FakeHttpAdapter())
+        ..serverTimezone = 'America/New_York';
+      for (final (instant, expected) in [
+        (DateTime.utc(2026, 1, 15, 12), '2026-01-15:07-00'),
+        (DateTime.utc(2026, 7, 15, 12), '2026-07-15:08-00'),
+        (DateTime.utc(2026, 3, 8, 6, 59), '2026-03-08:01-59'),
+        (DateTime.utc(2026, 3, 8, 7), '2026-03-08:03-00'),
+      ]) {
+        final request = adapter.resolve(
+          PlayableRef(
+            kind: PlayableKind.live,
+            key: '101',
+            catchupStart: instant,
+            catchupDurationMin: 45,
+          ),
+        );
+        expect(request.url, endsWith('/45/$expected/101.ts'));
+      }
+    });
+
+    test('missing and unknown panel zones fall back to UTC', () {
+      final adapter = makeAdapter(FakeHttpAdapter());
+      for (final name in [null, '', 'No/Such_Zone']) {
+        adapter.serverTimezone = name;
+        final request = adapter.resolve(
+          PlayableRef(
+            kind: PlayableKind.live,
+            key: '101',
+            catchupStart: DateTime.parse('2026-10-16T01:30:00+03:00').toLocal(),
+            catchupDurationMin: 45,
+          ),
+        );
+        expect(request.url, endsWith('/45/2026-10-15:22-30/101.ts'));
+      }
     });
   });
 

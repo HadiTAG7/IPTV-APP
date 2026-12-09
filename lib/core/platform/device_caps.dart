@@ -19,6 +19,8 @@ class DeviceCaps {
     this.totalRamMb = 0,
     this.isLowRamDevice = false,
     this.cpuCount = 0,
+    this.avcDecoderInstances = 0,
+    this.pictureInPicture = false,
     this.hardware = '',
     this.socManufacturer,
     this.supportedAbis = const [],
@@ -38,6 +40,8 @@ class DeviceCaps {
       totalRamMb = 0,
       isLowRamDevice = false,
       cpuCount = 0,
+      avcDecoderInstances = 0,
+      pictureInPicture = false,
       hardware = '',
       socManufacturer = null,
       supportedAbis = const [],
@@ -63,6 +67,8 @@ class DeviceCaps {
       totalRamMb: _int(map['totalRamMb']),
       isLowRamDevice: _bool(map['isLowRamDevice']),
       cpuCount: _int(map['cpuCount']),
+      avcDecoderInstances: _int(map['avcDecoderInstances']),
+      pictureInPicture: _bool(map['pictureInPicture']),
       hardware: _string(map['hardware']) ?? '',
       socManufacturer: _string(map['socManufacturer']),
       supportedAbis: _stringList(map['supportedAbis']),
@@ -129,6 +135,12 @@ class DeviceCaps {
   /// Number of CPU cores; 0 means unknown.
   final int cpuCount;
 
+  /// Concurrent instances of the preferred AVC decoder; 0 when unknown.
+  final int avcDecoderInstances;
+
+  /// Android 8+ system picture-in-picture feature.
+  final bool pictureInPicture;
+
   /// `Build.HARDWARE`.
   final String hardware;
 
@@ -184,6 +196,8 @@ class DeviceCaps {
     'totalRamMb': totalRamMb,
     'isLowRamDevice': isLowRamDevice,
     'cpuCount': cpuCount,
+    'avcDecoderInstances': avcDecoderInstances,
+    'pictureInPicture': pictureInPicture,
     'hardware': hardware,
     'socManufacturer': socManufacturer,
     'supportedAbis': List<String>.of(supportedAbis),
@@ -205,6 +219,8 @@ class DeviceCaps {
       other.totalRamMb == totalRamMb &&
       other.isLowRamDevice == isLowRamDevice &&
       other.cpuCount == cpuCount &&
+      other.avcDecoderInstances == avcDecoderInstances &&
+      other.pictureInPicture == pictureInPicture &&
       other.hardware == hardware &&
       other.socManufacturer == socManufacturer &&
       listEquals(other.supportedAbis, supportedAbis) &&
@@ -224,6 +240,8 @@ class DeviceCaps {
     totalRamMb,
     isLowRamDevice,
     cpuCount,
+    avcDecoderInstances,
+    pictureInPicture,
     hardware,
     socManufacturer,
     Object.hashAll(supportedAbis),

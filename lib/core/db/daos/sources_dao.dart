@@ -68,6 +68,9 @@ class SourcesDao extends DatabaseAccessor<AppDatabase> {
       final current = await byId(id);
       if (current == null) return;
       final urlChanged = config.url != current.url;
+      if (urlChanged || config.kind != current.kind) {
+        await db.settingsDao.remove(_timezoneKey(id));
+      }
       await _write(
         id,
         SourcesCompanion(
@@ -98,6 +101,7 @@ class SourcesDao extends DatabaseAccessor<AppDatabase> {
       transaction(() async {
         await (delete(db.sources)..where((s) => s.id.equals(id))).go();
         await (secrets ?? DbSecretStore(db)).deleteAll(id);
+        await db.settingsDao.remove(_timezoneKey(id));
         if (await activeSourceId() == id) await setActive(null);
       });
 
@@ -148,6 +152,22 @@ class SourcesDao extends DatabaseAccessor<AppDatabase> {
 
   /// Committed catalog generation (0 = never synced).
   Future<int> generationOf(int id) => db.catalogDao.committedGeneration(id);
+
+  static String _timezoneKey(int id) => 'xtream.serverTimezone.$id';
+
+  Future<String?> panelTimezone(int id) =>
+      db.settingsDao.getString(_timezoneKey(id));
+
+  /// A missing name in a successful login means UTC. An absent setting
+  /// identifies an older source whose panel clock has yet to be checked.
+  Future<void> savePanelTimezone(int id, String panelUrl, String? name) =>
+      transaction(() async {
+        final row = await byId(id);
+        if (row?.kind != SourceKind.xtream || row?.url != redact(panelUrl)) {
+          return;
+        }
+        await db.settingsDao.setString(_timezoneKey(id), name ?? 'UTC');
+      });
 
   /// Stores what `SourceAdapter.verify` reported.
   Future<void> updateAccount(int id, AccountInfo info) => _write(

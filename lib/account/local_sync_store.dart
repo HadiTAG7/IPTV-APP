@@ -4,42 +4,16 @@ import 'dart:isolate';
 import 'dart:math';
 
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 
 import '../app/settings.dart';
 import '../core/db/app_db.dart';
 import '../core/secure/secret_store.dart';
+import '../core/text/normalize.dart';
 import '../sources/models.dart';
 import '../sources/source_repository.dart';
 import 'firebase_api.dart';
 import 'sync_model.dart';
-
-/// First-link comparison only. Keep case-sensitive paths, query credentials
-/// and non-default ports distinct. Stored addresses are always used as given.
-@visibleForTesting
-String normalizeSourceUrlForMatch(String url) {
-  final text = url.trim();
-  final uri = Uri.tryParse(text);
-  if (uri == null ||
-      !uri.hasAuthority ||
-      uri.host.isEmpty ||
-      (uri.scheme != 'http' && uri.scheme != 'https')) {
-    return url;
-  }
-
-  final path = uri
-      .normalizePath()
-      .path
-      .replaceAll(RegExp(r'/+'), '/')
-      .replaceFirst(RegExp(r'/$'), '');
-  // Uri.authority omits the original scheme's default port. Keep an
-  // explicit non-default :443 distinct from the ordinary HTTPS endpoint.
-  final scheme = uri.hasPort && uri.port == 443 ? 'http' : 'https';
-  final suffixAt = text.indexOf(RegExp(r'[?#]'));
-  final suffix = suffixAt < 0 ? '' : text.substring(suffixAt);
-  return '$scheme://${uri.authority}$path$suffix';
-}
 
 /// A playlist file as the account holds it, for a file of [size] bytes
 /// last modified at [modified].
@@ -234,6 +208,7 @@ class LocalSyncStore {
         };
       }
     }
+    final backups = await db.channelBackupsDao.all();
     for (final row in await db.select(db.favorites).get()) {
       final sid = sources[row.sourceId];
       if (sid == null) continue;
@@ -244,9 +219,12 @@ class LocalSyncStore {
         'key': row.key,
         'position': row.position,
         'addedAt': row.addedAt,
+        if (row.kind == ContentKind.live)
+          ..._backupFields(backups[row.sourceId]?[row.key]),
       };
     }
     final lists = <int, String>{};
+    final listSources = <int, int>{};
     final listRows = await db.select(db.channelLists).get();
     final heldLists = _held('list', [for (final row in listRows) row.id]);
     for (final row in listRows) {
@@ -257,6 +235,7 @@ class LocalSyncStore {
         row.name.toLowerCase(),
       ], heldLists);
       lists[row.id] = lid;
+      listSources[row.id] = row.sourceId;
       result['list:$lid'] = {
         'type': 'list',
         'source': sid,
@@ -275,6 +254,7 @@ class LocalSyncStore {
         'key': row.key,
         'position': row.position,
         'addedAt': row.addedAt,
+        ..._backupFields(backups[listSources[row.listId]]?[row.key]),
       };
     }
     for (final row in await db.select(db.watchProgress).get()) {
@@ -315,6 +295,28 @@ class LocalSyncStore {
     await _removeReplaced(paths);
     return result;
   });
+
+  /// The backup name of a kept channel as an entry record holds it (see
+  /// [channelBackupFields]); none without a backup. Only the name and guide
+  /// ID: nothing of the subscription itself.
+  static Map<String, Object?> _backupFields(ChannelBackup? backup) =>
+      backup == null || backup.name.isEmpty
+      ? const {}
+      : {'channelName': backup.name, 'tvgId': ?backup.tvgId};
+
+  /// The backup name entry record [r] carries for its channel, or null.
+  static ChannelBackup? _backupOf(Map<String, Object?> r) {
+    final name = r['channelName'];
+    final key = r['key'];
+    if (name is! String || name.isEmpty || key is! String) return null;
+    final tvgId = r['tvgId'];
+    return ChannelBackup(
+      key: key,
+      name: name,
+      nameNorm: normalizeForSearch(name),
+      tvgId: tvgId is String ? tvgId : null,
+    );
+  }
 
   Future<void> _removeReplaced(Set<String> inUse) async {
     if (_replaced.isEmpty) return;
@@ -972,11 +974,25 @@ class LocalSyncStore {
           );
         }
       }
+      // Backup names received with entries, by source: an entry restored
+      // here whose channel left the catalog can then be re-linked by the
+      // sync that imports the catalog (see `ChannelBackupsDao.repair`).
+      final received = <int, List<ChannelBackup>>{};
+      void receive(int? sourceId, Map<String, Object?> r) {
+        final backup = _backupOf(r);
+        if (sourceId != null && backup != null) {
+          (received[sourceId] ??= []).add(backup);
+        }
+      }
+
       for (final r in changed.values.whereType<Map<String, Object?>>()) {
         final sid = sources[r['source']];
         final lid = lists[r['list']];
         switch (r['type']) {
           case 'favorite':
+            if (sid != null && r['kind'] == ContentKind.live.name) {
+              receive(sid, r);
+            }
             if (sid != null) {
               await db
                   .into(db.favorites)
@@ -992,6 +1008,7 @@ class LocalSyncStore {
             }
           case 'item':
             if (lid != null) {
+              receive(sources[target['list:${r['list']}']?['source']], r);
               await db
                   .into(db.channelListItems)
                   .insertOnConflictUpdate(
@@ -1046,6 +1063,9 @@ class LocalSyncStore {
                   .toJson(),
             );
         }
+      }
+      for (final MapEntry(:key, :value) in received.entries) {
+        await db.channelBackupsDao.putBackups(key, value);
       }
       await db.settingsDao.setJson(_idsKey, _ids);
     });

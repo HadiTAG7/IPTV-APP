@@ -23,6 +23,7 @@ void main() {
       expect(s.vodEngine, EngineSetting.auto);
       expect(s.exoView, ExoViewType.auto);
       expect(s.hwdec, isTrue);
+      expect(s.playLastChannelOnStart, isFalse);
       expect(s.preferredAudioLang, 'ar');
       expect(s.preferredSubLang, 'ar');
       expect(s.defaultAspect, AspectMode.fit);
@@ -38,6 +39,7 @@ void main() {
         vodEngine: EngineSetting.exo,
         exoView: ExoViewType.platform,
         hwdec: false,
+        playLastChannelOnStart: true,
         preferredAudioLang: 'en',
         preferredSubLang: 'fr',
         defaultAspect: AspectMode.ratio16x9,

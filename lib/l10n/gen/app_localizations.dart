@@ -806,6 +806,120 @@ abstract class AppLocalizations {
   /// **'Guide updated {date}'**
   String guideUpdated(DateTime date);
 
+  /// No description provided for @guideYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get guideYesterday;
+
+  /// No description provided for @guideCatchup.
+  ///
+  /// In en, this message translates to:
+  /// **'Catch-up'**
+  String get guideCatchup;
+
+  /// No description provided for @guideWatchCatchup.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch catch-up'**
+  String get guideWatchCatchup;
+
+  /// Shown in programme details when a past programme on a catch-up channel is older than its archive window.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside the {days, plural, =1{1-day} other{{days}-day}} catch-up window'**
+  String guideCatchupExpired(int days);
+
+  /// No description provided for @guideSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search guide'**
+  String get guideSearch;
+
+  /// No description provided for @guideSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search programmes by title or description'**
+  String get guideSearchHint;
+
+  /// {query} is wrapped in U+2068/U+2069 (first-strong isolate) so text in either script keeps its own direction.
+  ///
+  /// In en, this message translates to:
+  /// **'No programmes match “⁨{query}⁩”'**
+  String guideSearchEmpty(String query);
+
+  /// No description provided for @guideSearchUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get guideSearchUpcoming;
+
+  /// No description provided for @guideSearchPast.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier'**
+  String get guideSearchPast;
+
+  /// No description provided for @guideReminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders'**
+  String get guideReminders;
+
+  /// No description provided for @guideRemindersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders ({count})'**
+  String guideRemindersCount(int count);
+
+  /// No description provided for @guideSetReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Set reminder'**
+  String get guideSetReminder;
+
+  /// No description provided for @guideRemoveReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove reminder'**
+  String get guideRemoveReminder;
+
+  /// {title} is wrapped in U+2068/U+2069 (first-strong isolate) so text in either script keeps its own direction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder set for “⁨{title}⁩”'**
+  String guideReminderSet(String title);
+
+  /// No description provided for @guideReminderRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder removed'**
+  String get guideReminderRemoved;
+
+  /// No description provided for @guideRemindersEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No reminders set yet. Choose an upcoming programme in the guide to set one.'**
+  String get guideRemindersEmpty;
+
+  /// No description provided for @guideReminderDueTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Programme starting'**
+  String get guideReminderDueTitle;
+
+  /// No description provided for @guideReminderDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get guideReminderDismiss;
+
+  /// No description provided for @guideReminderBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder'**
+  String get guideReminderBadge;
+
   /// No description provided for @vodContinueWatching.
   ///
   /// In en, this message translates to:
@@ -1112,7 +1226,25 @@ abstract class AppLocalizations {
   /// **'The subscription\'s connection is in use in another separate window.'**
   String get viewerInUseOtherWindow;
 
-  /// Desktop player OSD button, options entry and title of the split screen: watch 2 or 4 live channels at once in tiles of the app's window.
+  /// No description provided for @playerPictureInPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture-in-picture'**
+  String get playerPictureInPicture;
+
+  /// No description provided for @playerPipUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture-in-picture is unavailable. Check the app’s picture-in-picture permission in Android settings.'**
+  String get playerPipUnavailable;
+
+  /// No description provided for @multiviewRemoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Left or right selects a tile and its audio. OK opens it. Down shows channel options.'**
+  String get multiviewRemoteHint;
+
+  /// Live player action and split-screen title on desktop and Android TV.
   ///
   /// In en, this message translates to:
   /// **'Split screen'**
@@ -1375,6 +1507,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Player'**
   String get settingsPlayer;
+
+  /// No description provided for @settingsPlayLastChannelOnStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Play last channel on startup'**
+  String get settingsPlayLastChannelOnStart;
 
   /// No description provided for @settingsLiveEngine.
   ///
@@ -1873,6 +2011,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not imported yet'**
   String get sourcesNeverImported;
+
+  /// No description provided for @sourcesDuplicatesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate sources'**
+  String get sourcesDuplicatesTitle;
+
+  /// No description provided for @sourcesDuplicatesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The same subscription is saved more than once. Merge the copies to keep one source with all your lists and favorites.'**
+  String get sourcesDuplicatesBody;
+
+  /// No description provided for @sourcesMergeDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge duplicates'**
+  String get sourcesMergeDuplicates;
+
+  /// No description provided for @sourcesMergeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge duplicate sources?'**
+  String get sourcesMergeTitle;
+
+  /// Which source of a duplicate group stays. {name} is wrapped in U+2068/U+2069 (first-strong isolate).
+  ///
+  /// In en, this message translates to:
+  /// **'Keep “⁨{name}⁩”'**
+  String sourcesMergeKeep(String name);
+
+  /// A duplicate copy that is merged into the kept source and then removed. {name} is wrapped in U+2068/U+2069.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge in and remove “⁨{name}⁩”'**
+  String sourcesMergeRemove(String name);
+
+  /// No description provided for @sourcesMergeExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'Lists, favorites, watch progress and hidden categories move to the source that stays.'**
+  String get sourcesMergeExplain;
+
+  /// No description provided for @sourcesMergeSyncedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The removed copies are removed from your other devices too.'**
+  String get sourcesMergeSyncedNote;
+
+  /// No description provided for @sourcesMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge'**
+  String get sourcesMerge;
+
+  /// No description provided for @sourcesMergeDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicates merged. Your lists and favorites were kept.'**
+  String get sourcesMergeDone;
+
+  /// No description provided for @sourcesRenew.
+  ///
+  /// In en, this message translates to:
+  /// **'Renew subscription'**
+  String get sourcesRenew;
+
+  /// No description provided for @sourcesRenewBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the new login details from your provider. Your lists and favorites stay, and channels that come back under a new number are re-linked automatically.'**
+  String get sourcesRenewBody;
+
+  /// No description provided for @sourcesRenewEditLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Update login details'**
+  String get sourcesRenewEditLogin;
+
+  /// No description provided for @sourcesRenewMoveLists.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy my lists to another source'**
+  String get sourcesRenewMoveLists;
+
+  /// Title of the picker of the source that receives a copy of the channel lists and live favorites of {name} (an expired or replaced subscription). {name} is wrapped in U+2068/U+2069.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy lists of “⁨{name}⁩” to:'**
+  String sourcesRenewMoveTitle(String name);
+
+  /// After copying lists to a renewed source; {count} is the number of channels with no match in its catalog.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Channel lists copied. Your viewing history stays on the original source.} =1{Lists copied. 1 channel has no match yet and shows as unavailable.} other{Lists copied. {count} channels have no match yet and show as unavailable.}}'**
+  String sourcesRenewMoveDone(int count);
+
+  /// After a sync: favorites and list entries re-linked to the same channel under its new key.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 channel in your lists got a new number and was re-linked.} other{{count} channels in your lists got a new number and were re-linked.}}'**
+  String sourcesRelinked(int count);
+
+  /// After a sync: favorites and list entries whose channel is missing and has no single match; they stay and show as unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 channel in your lists is not offered right now.} other{{count} channels in your lists are not offered right now.}}'**
+  String sourcesUnmatched(int count);
 
   /// No description provided for @lanNewCode.
   ///

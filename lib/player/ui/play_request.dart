@@ -49,7 +49,8 @@ class PlayRequest {
   final String? title;
 
   PlayableKind get kind => item.kind;
-  bool get isLive => item.kind == PlayableKind.live;
+  bool get isCatchup => item.isCatchup;
+  bool get isLive => item.kind == PlayableKind.live && !item.isCatchup;
 
   /// [title], else the item's own title.
   String? get displayTitle => title ?? item.title;

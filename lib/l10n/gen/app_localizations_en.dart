@@ -426,6 +426,78 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get guideYesterday => 'Yesterday';
+
+  @override
+  String get guideCatchup => 'Catch-up';
+
+  @override
+  String get guideWatchCatchup => 'Watch catch-up';
+
+  @override
+  String guideCatchupExpired(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days-day',
+      one: '1-day',
+    );
+    return 'Outside the $_temp0 catch-up window';
+  }
+
+  @override
+  String get guideSearch => 'Search guide';
+
+  @override
+  String get guideSearchHint => 'Search programmes by title or description';
+
+  @override
+  String guideSearchEmpty(String query) {
+    return 'No programmes match “⁨$query⁩”';
+  }
+
+  @override
+  String get guideSearchUpcoming => 'Upcoming';
+
+  @override
+  String get guideSearchPast => 'Earlier';
+
+  @override
+  String get guideReminders => 'Reminders';
+
+  @override
+  String guideRemindersCount(int count) {
+    return 'Reminders ($count)';
+  }
+
+  @override
+  String get guideSetReminder => 'Set reminder';
+
+  @override
+  String get guideRemoveReminder => 'Remove reminder';
+
+  @override
+  String guideReminderSet(String title) {
+    return 'Reminder set for “⁨$title⁩”';
+  }
+
+  @override
+  String get guideReminderRemoved => 'Reminder removed';
+
+  @override
+  String get guideRemindersEmpty =>
+      'No reminders set yet. Choose an upcoming programme in the guide to set one.';
+
+  @override
+  String get guideReminderDueTitle => 'Programme starting';
+
+  @override
+  String get guideReminderDismiss => 'Dismiss';
+
+  @override
+  String get guideReminderBadge => 'Reminder';
+
+  @override
   String get vodContinueWatching => 'Continue watching';
 
   @override
@@ -612,6 +684,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'The subscription\'s connection is in use in another separate window.';
 
   @override
+  String get playerPictureInPicture => 'Picture-in-picture';
+
+  @override
+  String get playerPipUnavailable =>
+      'Picture-in-picture is unavailable. Check the app’s picture-in-picture permission in Android settings.';
+
+  @override
+  String get multiviewRemoteHint =>
+      'Left or right selects a tile and its audio. OK opens it. Down shows channel options.';
+
+  @override
   String get playerSplitScreen => 'Split screen';
 
   @override
@@ -769,6 +852,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsPlayer => 'Player';
+
+  @override
+  String get settingsPlayLastChannelOnStart => 'Play last channel on startup';
 
   @override
   String get settingsLiveEngine => 'Live engine';
@@ -1062,6 +1148,98 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sourcesNeverImported => 'Not imported yet';
+
+  @override
+  String get sourcesDuplicatesTitle => 'Duplicate sources';
+
+  @override
+  String get sourcesDuplicatesBody =>
+      'The same subscription is saved more than once. Merge the copies to keep one source with all your lists and favorites.';
+
+  @override
+  String get sourcesMergeDuplicates => 'Merge duplicates';
+
+  @override
+  String get sourcesMergeTitle => 'Merge duplicate sources?';
+
+  @override
+  String sourcesMergeKeep(String name) {
+    return 'Keep “⁨$name⁩”';
+  }
+
+  @override
+  String sourcesMergeRemove(String name) {
+    return 'Merge in and remove “⁨$name⁩”';
+  }
+
+  @override
+  String get sourcesMergeExplain =>
+      'Lists, favorites, watch progress and hidden categories move to the source that stays.';
+
+  @override
+  String get sourcesMergeSyncedNote =>
+      'The removed copies are removed from your other devices too.';
+
+  @override
+  String get sourcesMerge => 'Merge';
+
+  @override
+  String get sourcesMergeDone =>
+      'Duplicates merged. Your lists and favorites were kept.';
+
+  @override
+  String get sourcesRenew => 'Renew subscription';
+
+  @override
+  String get sourcesRenewBody =>
+      'Enter the new login details from your provider. Your lists and favorites stay, and channels that come back under a new number are re-linked automatically.';
+
+  @override
+  String get sourcesRenewEditLogin => 'Update login details';
+
+  @override
+  String get sourcesRenewMoveLists => 'Copy my lists to another source';
+
+  @override
+  String sourcesRenewMoveTitle(String name) {
+    return 'Copy lists of “⁨$name⁩” to:';
+  }
+
+  @override
+  String sourcesRenewMoveDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Lists copied. $count channels have no match yet and show as unavailable.',
+      one: 'Lists copied. 1 channel has no match yet and shows as unavailable.',
+      zero: 'Channel lists copied. Your viewing history stays on the original source.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sourcesRelinked(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count channels in your lists got a new number and were re-linked.',
+      one: '1 channel in your lists got a new number and was re-linked.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sourcesUnmatched(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count channels in your lists are not offered right now.',
+      one: '1 channel in your lists is not offered right now.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get lanNewCode => 'New code';

@@ -66,26 +66,22 @@ void main() {
     final container = _container(launcher);
     final windows = container.read(detachedWindowsProvider.notifier);
     final detaching = _settled(windows.detach(_request()));
-    await until(() => launcher.processes.isNotEmpty);
-    // Let detach() take the process (it resumes after launch()).
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await until(
+      () =>
+          container.read(ringLogProvider).dump().contains('started (source 7)'),
+    );
     final p = launcher.last;
 
     // "Close the window and play here" while the window is still starting.
-    final sw = Stopwatch()..start();
-    final closing = windows.close(1);
+    final closing = windows.close(1).timeout(_closeTimeout);
     // The viewer finishes starting during the close: it cannot get in.
-    try {
-      await p.connect();
-    } on SocketException {
-      // Refused: the server is closed.
-    }
-    await closing;
-    sw.stop();
+    await Future.wait([
+      closing,
+      p.connect().onError<SocketException>((_, _) {}),
+    ]);
 
     expect(p.killed, isTrue);
-    expect(sw.elapsed, lessThan(_closeTimeout));
-    await Future<void>.delayed(const Duration(milliseconds: 100));
+    if (p.channel case final channel?) await channel.done;
     expect(p.received.whereType<PlayMessage>(), isEmpty);
     // detach() does not report a window that is being closed as opened.
     expect(await detaching, _closed);

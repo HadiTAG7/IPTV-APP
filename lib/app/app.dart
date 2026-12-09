@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../account/account_controller.dart';
 import '../epg/epg_providers.dart';
+import '../features/guide/guide_reminders.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
@@ -37,6 +38,7 @@ class IptvApp extends ConsumerWidget {
     ref
       ..listen(accountViewProvider, (_, _) {})
       ..listen(epgAutoRefreshProvider, (_, _) {})
+      ..listen(guideReminderSchedulerProvider, (_, _) {})
       ..listen(imageCacheBudgetProvider, (_, _) {});
     final locale = ref.watch(settingsProvider.select((s) => s.locale));
     final tv = ref.watch(tvModeProvider);

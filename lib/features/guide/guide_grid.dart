@@ -13,6 +13,7 @@ import '../../core/time/clock.dart';
 import '../../epg/epg_models.dart';
 import '../../epg/epg_providers.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../sources/models.dart';
 import '../../theme/tokens.dart';
 import '../../tv/dpad_shortcuts.dart';
 import '../../tv/focus_watchdog.dart';
@@ -20,10 +21,12 @@ import '../../tv/key_repeat.dart';
 import '../../widgets/bidi_text.dart';
 import '../../widgets/logo_image.dart';
 import '../../widgets/states.dart';
+import 'guide_catchup.dart';
 import 'guide_data.dart';
 import 'guide_format.dart';
 import 'guide_model.dart';
 import 'guide_painter.dart';
+import 'guide_reminders.dart';
 import 'guide_widgets.dart';
 import 'providers.dart';
 
@@ -56,6 +59,8 @@ class GuideGrid extends ConsumerStatefulWidget {
     super.key,
     required this.sourceId,
     required this.filter,
+    this.sourceKind = SourceKind.m3uUrl,
+    this.maxCatchupDays = 0,
     this.favoriteKeys = const [],
     this.listKeys = const [],
     this.catalogVersion = 0,
@@ -63,6 +68,10 @@ class GuideGrid extends ConsumerStatefulWidget {
 
   final int sourceId;
   final GuideFilter filter;
+  final SourceKind sourceKind;
+
+  /// Highest Xtream archive window (days) among channels of this source.
+  final int maxCatchupDays;
 
   /// Favourite order, for [GuideFilter.favorites].
   final List<String> favoriteKeys;
@@ -126,11 +135,18 @@ class GuideGridState extends ConsumerState<GuideGrid> {
   /// The grid's focus node.
   FocusNode get focusNode => _gridNode;
 
+  Duration get _pastWindow =>
+      widget.sourceKind == SourceKind.xtream && widget.maxCatchupDays > 0
+      ? Duration(
+          days: widget.maxCatchupDays.clamp(1, GuideTimes.maxCatchupPastDays),
+        )
+      : GuideTimes.past;
+
   @override
   void initState() {
     super.initState();
     _clock = ref.read(clockProvider);
-    _window = GuideWindow(_clock.now());
+    _window = GuideWindow(_clock.now(), past: _pastWindow);
     _pos = GuidePosition.at(_window);
     _store = GuideProgrammeStore(_loadProgrammes)..addListener(_onData);
     _pager = _newPager();
@@ -168,6 +184,15 @@ class GuideGridState extends ConsumerState<GuideGrid> {
     } else if (old.catalogVersion != widget.catalogVersion) {
       unawaited(_pager.reload());
       _store.reload();
+    }
+    if (old.sourceKind != widget.sourceKind ||
+        old.maxCatchupDays != widget.maxCatchupDays) {
+      final window = GuideWindow(_clock.now(), past: _pastWindow);
+      _window = window;
+      _pos = _follow
+          ? GuidePosition.at(window, row: _pos.row)
+          : clampPosition(_pos, window);
+      _maybeLoad();
     }
   }
 
@@ -221,7 +246,7 @@ class GuideGridState extends ConsumerState<GuideGrid> {
 
   void _onTick() {
     if (!mounted) return;
-    final window = GuideWindow(_clock.now());
+    final window = GuideWindow(_clock.now(), past: _pastWindow);
     setState(() {
       _window = window;
       _pos = _follow
@@ -307,14 +332,29 @@ class GuideGridState extends ConsumerState<GuideGrid> {
     );
   }
 
+  /// Earliest time browsable on [channel]'s row: default past window, widened
+  /// to the channel's Xtream archive window when catch-up is supported.
+  DateTime _rowMinTime(ChannelRow? channel) {
+    final defaultMin = floorToSlot(_window.now.subtract(GuideTimes.past));
+    if (channel == null) return _later(_window.minTime, defaultMin);
+    final cutoff = catchupWindowStart(widget.sourceKind, channel, _window.now);
+    if (cutoff == null || !cutoff.isBefore(defaultMin)) {
+      return _later(_window.minTime, defaultMin);
+    }
+    return _later(_window.minTime, floorToSlot(cutoff));
+  }
+
   /// Whether the browsable range goes on past the loaded block, after
-  /// ([forward]) or before it.
-  bool _moreBeyondBlock({required bool forward}) {
+  /// ([forward]) or before it (respecting [minTime] when moving backward).
+  bool _moreBeyondBlock({required bool forward, DateTime? minTime}) {
     final block = _store.range;
     if (block == null) return false;
+    final earliest = minTime == null
+        ? _window.minTime
+        : _later(_window.minTime, minTime);
     return forward
         ? block.to.isBefore(_window.maxTime)
-        : block.from.isAfter(_window.minTime);
+        : block.from.isAfter(earliest);
   }
 
   /// The focused slot; null while the row loads.
@@ -422,9 +462,16 @@ class GuideGridState extends ConsumerState<GuideGrid> {
     final slots = channel == null ? null : _slotsOf(channel.key);
     // The row is loading: stay in the grid.
     if (slots == null) return true;
-    final next = moveSlot(_pos, slots, _window, forward: forward);
+    final minTime = forward ? null : _rowMinTime(channel);
+    final next = moveSlot(
+      _pos,
+      slots,
+      _window,
+      forward: forward,
+      minTime: minTime,
+    );
     if (next == null) {
-      if (!_moreBeyondBlock(forward: forward)) return false;
+      if (!_moreBeyondBlock(forward: forward, minTime: minTime)) return false;
       // The row goes on past the loaded block: scroll that way while it
       // loads.
       _follow = false;
@@ -514,17 +561,64 @@ class GuideGridState extends ConsumerState<GuideGrid> {
     };
   }
 
+  /// Plays [programme] on [channel] via Xtream catch-up. Safe to call after
+  /// this grid is gone (from a dialog it opened).
+  VoidCallback _catchupPlayer(ChannelRow channel, EpgProgramme programme) {
+    final player = ref.read(guidePlayerProvider);
+    final request = guideCatchupPlayRequest(
+      sourceId: widget.sourceId,
+      channel: channel,
+      programme: programme,
+    );
+    final navigator = Navigator.of(context);
+    return () {
+      if (mounted) {
+        unawaited(player(context, request));
+      } else if (navigator.mounted) {
+        unawaited(player(navigator.context, request));
+      }
+    };
+  }
+
   void _showInfo() {
     final channel = _pager.rowAt(_pos.row);
     if (channel == null) return;
+    final programme = _focusedSlot?.programme;
+    final now = _window.now;
+    final status = catchupStatusOf(
+      sourceKind: widget.sourceKind,
+      channel: channel,
+      programme: programme,
+      now: now,
+    );
+    final upcoming = programme != null && programme.start.isAfter(now);
+    final reminders = ref.read(guideRemindersProvider.notifier);
+    final hasReminder = upcoming
+        ? reminders.hasReminder(widget.sourceId, channel.key, programme.start)
+        : null;
     unawaited(
       showGuideProgrammeInfo(
         context,
         channel: channel,
-        programme: _focusedSlot?.programme,
-        now: _window.now,
+        programme: programme,
+        now: now,
         timeFormat: _timeFormat,
         onWatch: _player(channel),
+        catchupStatus: status,
+        catchupDays: channel.catchupDays,
+        onWatchCatchup: status == CatchupStatus.available && programme != null
+            ? _catchupPlayer(channel, programme)
+            : null,
+        hasReminder: hasReminder,
+        onToggleReminder: upcoming
+            ? () => reminders.toggle(
+                GuideReminder.fromProgramme(
+                  sourceId: widget.sourceId,
+                  channel: channel,
+                  programme: programme,
+                ),
+              )
+            : null,
       ),
     );
   }
@@ -649,6 +743,31 @@ class GuideGridState extends ConsumerState<GuideGrid> {
     final focusedChannel = _pager.rowAt(_pos.row);
     final focusedSlot = _focusedSlot;
     final now = _window.now;
+    final reminders = ref.watch(guideRemindersProvider);
+    final remindedByChannel = <String, Set<int>>{};
+    for (final r in reminders) {
+      if (r.sourceId == widget.sourceId) {
+        (remindedByChannel[r.channelKey] ??= {}).add(
+          r.startUtc.millisecondsSinceEpoch ~/ 1000,
+        );
+      }
+    }
+    final focusedProgramme = focusedSlot?.programme;
+    final focusedCatchup =
+        focusedChannel != null &&
+        canPlayCatchup(
+          sourceKind: widget.sourceKind,
+          channel: focusedChannel,
+          programme: focusedProgramme,
+          now: now,
+        );
+    final focusedReminded =
+        focusedChannel != null &&
+        focusedProgramme != null &&
+        (remindedByChannel[focusedChannel.key]?.contains(
+              focusedProgramme.start.toUtc().millisecondsSinceEpoch ~/ 1000,
+            ) ??
+            false);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -663,6 +782,8 @@ class GuideGridState extends ConsumerState<GuideGrid> {
                 slot: focusedSlot,
                 now: now,
                 timeFormat: _timeFormat,
+                canCatchup: focusedCatchup,
+                reminded: focusedReminded,
               ),
             ),
             const SizedBox(height: Spacing.sm),
@@ -716,8 +837,14 @@ class GuideGridState extends ConsumerState<GuideGrid> {
                   padding: EdgeInsets.zero,
                   itemExtent: GuideGrid.rowExtent,
                   itemCount: n,
-                  itemBuilder: (context, i) =>
-                      _row(i, channelWidth, style, l10n, direction),
+                  itemBuilder: (context, i) => _row(
+                    i,
+                    channelWidth,
+                    style,
+                    l10n,
+                    direction,
+                    remindedByChannel,
+                  ),
                 ),
               ),
             ),
@@ -748,6 +875,7 @@ class GuideGridState extends ConsumerState<GuideGrid> {
     GuideGridStyle style,
     AppLocalizations l10n,
     TextDirection direction,
+    Map<String, Set<int>> remindedByChannel,
   ) {
     final channel = _pager.rowAt(i);
     final focusedRow = i == _pos.row;
@@ -755,11 +883,15 @@ class GuideGridState extends ConsumerState<GuideGrid> {
     final focusedIndex = focusedRow && slots != null && slots.isNotEmpty
         ? slotIndexAt(slots, _pos.anchor)
         : null;
+    final catchupCutoff = channel == null
+        ? null
+        : catchupWindowStart(widget.sourceKind, channel, _window.now);
     return _GuideRow(
       key: ValueKey('guide-row-$i'),
       channel: channel,
       channelWidth: channelWidth,
       focused: focusedRow,
+      hasCatchup: catchupCutoff != null,
       onTapChannel: () => _tapChannel(i),
       onTapTimeline: (x, width) => _tapTimeline(i, x, width),
       onDragTimeline: _dragTimeline,
@@ -774,6 +906,10 @@ class GuideGridState extends ConsumerState<GuideGrid> {
         noInfoLabel: l10n.liveNoProgrammeInfo,
         focusedIndex: focusedIndex,
         gridFocused: _focused,
+        catchupCutoff: catchupCutoff,
+        remindedStarts: channel == null
+            ? const {}
+            : remindedByChannel[channel.key] ?? const {},
       ),
     );
   }
@@ -785,6 +921,7 @@ class _GuideRow extends StatelessWidget {
     required this.channel,
     required this.channelWidth,
     required this.focused,
+    required this.hasCatchup,
     required this.painter,
     required this.onTapChannel,
     required this.onTapTimeline,
@@ -795,6 +932,7 @@ class _GuideRow extends StatelessWidget {
   final ChannelRow? channel;
   final double channelWidth;
   final bool focused;
+  final bool hasCatchup;
   final GuideRowPainter painter;
   final VoidCallback onTapChannel;
   final void Function(double x, double width) onTapTimeline;
@@ -816,6 +954,7 @@ class _GuideRow extends StatelessWidget {
             channel: channel,
             width: channelWidth,
             focused: focused,
+            hasCatchup: hasCatchup,
           ),
         ),
         Expanded(
@@ -841,11 +980,13 @@ class _ChannelCell extends StatelessWidget {
     required this.channel,
     required this.width,
     required this.focused,
+    required this.hasCatchup,
   });
 
   final ChannelRow? channel;
   final double width;
   final bool focused;
+  final bool hasCatchup;
 
   @override
   Widget build(BuildContext context) {
@@ -891,6 +1032,15 @@ class _ChannelCell extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (hasCatchup)
+                  const Padding(
+                    padding: EdgeInsetsDirectional.only(start: Spacing.xxs),
+                    child: Icon(
+                      Icons.history,
+                      size: 14,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
               ],
             ),
     );
@@ -906,12 +1056,16 @@ class GuideInfoPanel extends StatelessWidget {
     required this.slot,
     required this.now,
     required this.timeFormat,
+    this.canCatchup = false,
+    this.reminded = false,
   });
 
   final ChannelRow? channel;
   final GuideSlot? slot;
   final DateTime now;
   final DateFormat timeFormat;
+  final bool canCatchup;
+  final bool reminded;
 
   @override
   Widget build(BuildContext context) {
@@ -948,12 +1102,34 @@ class GuideInfoPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(
-            head,
-            key: const ValueKey('guide-info-head'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.labelMedium,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  head,
+                  key: const ValueKey('guide-info-head'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.labelMedium,
+                ),
+              ),
+              if (canCatchup) ...[
+                const SizedBox(width: Spacing.sm),
+                _InfoBadge(
+                  key: const ValueKey('guide-info-badge-catchup'),
+                  icon: Icons.replay,
+                  label: l10n.guideCatchup,
+                ),
+              ],
+              if (reminded) ...[
+                const SizedBox(width: Spacing.sm),
+                _InfoBadge(
+                  key: const ValueKey('guide-info-badge-reminder'),
+                  icon: Icons.notifications_active,
+                  label: l10n.guideReminderBadge,
+                ),
+              ],
+            ],
           ),
           BidiText(
             title,
@@ -962,6 +1138,39 @@ class GuideInfoPanel extends StatelessWidget {
           ),
           if (desc != null && desc.isNotEmpty)
             BidiText(desc, maxLines: 2, style: theme.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoBadge extends StatelessWidget {
+  const _InfoBadge({super.key, required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: Spacing.xs,
+        vertical: 1,
+      ),
+      decoration: const BoxDecoration(
+        color: AppColors.surfaceHighest,
+        borderRadius: Radii.smAll,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: AppColors.accent),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: theme.labelSmall?.copyWith(color: AppColors.accent),
+          ),
         ],
       ),
     );

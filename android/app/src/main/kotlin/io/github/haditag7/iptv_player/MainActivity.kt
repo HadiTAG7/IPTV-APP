@@ -1,6 +1,7 @@
 package io.github.haditag7.iptv_player
 
 import android.app.ActivityManager
+import android.app.PictureInPictureParams
 import android.app.UiModeManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -9,6 +10,7 @@ import android.media.MediaCodecList
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Rational
 import android.view.Display
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -22,8 +24,64 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    private var pipChannel: MethodChannel? = null
+    private var pipEligible = false
+
+    private fun supportsPip(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    @android.annotation.TargetApi(Build.VERSION_CODES.O)
+    private fun pipParams(): PictureInPictureParams {
+        val builder = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setAutoEnterEnabled(pipEligible)
+        return builder.build()
+    }
+
+    private fun setPipEligible(eligible: Boolean) {
+        pipEligible = eligible && supportsPip()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && supportsPip()) {
+            safe(Unit) { setPictureInPictureParams(pipParams()) }
+        }
+    }
+
+    private fun enterPip(): Boolean = safe(false) {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && pipEligible &&
+            !isFinishing && enterPictureInPictureMode(pipParams())
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Android 12+ handles Home (including gesture navigation) through auto-enter.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && pipEligible) enterPip()
+    }
+
+    override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(inPip, newConfig)
+        pipChannel?.invokeMethod("modeChanged", inPip)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        setPipEligible(false)
+        pipChannel?.setMethodCallHandler(null)
+        pipChannel = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        pipChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app/player/pip").also {
+            it.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "setEligible" -> {
+                        setPipEligible(call.arguments == true)
+                        result.success(null)
+                    }
+                    "enter" -> result.success(enterPip())
+                    else -> result.notImplemented()
+                }
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -59,6 +117,12 @@ class MainActivity : FlutterActivity() {
             },
             "supportedAbis" to safe(emptyList()) { Build.SUPPORTED_ABIS.toList() },
             "decoders" to readDecoders(),
+            "pictureInPicture" to safe(false) { supportsPip() },
+            "avcDecoderInstances" to safe(0) {
+                MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                    .firstOrNull { !it.isEncoder && "video/avc" in it.supportedTypes }
+                    ?.getCapabilitiesForType("video/avc")?.maxSupportedInstances ?: 0
+            },
             "sdkInt" to safe(0) { Build.VERSION.SDK_INT },
             "model" to safe("") { Build.MODEL ?: "" },
             "manufacturer" to safe("") { Build.MANUFACTURER ?: "" },

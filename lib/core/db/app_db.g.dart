@@ -7930,6 +7930,344 @@ class ChannelListItemsCompanion extends UpdateCompanion<ChannelListItemRecord> {
   }
 }
 
+class $ChannelBackupsTable extends ChannelBackups
+    with TableInfo<$ChannelBackupsTable, ChannelBackupRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ChannelBackupsTable(this.attachedDatabase, [this._alias]);
+  @override
+  late final GeneratedColumn<int> sourceId = GeneratedColumn<int>(
+    'source_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sources (id) ON DELETE CASCADE',
+    ),
+  );
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumn<String> nameNorm = GeneratedColumn<String>(
+    'name_norm',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumn<String> tvgId = GeneratedColumn<String>(
+    'tvg_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumn<int> savedAt = GeneratedColumn<int>(
+    'saved_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    sourceId,
+    key,
+    name,
+    nameNorm,
+    tvgId,
+    savedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'channel_backups';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sourceId, key};
+  @override
+  ChannelBackupRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ChannelBackupRecord(
+      sourceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}source_id'],
+      )!,
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      nameNorm: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name_norm'],
+      )!,
+      tvgId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tvg_id'],
+      ),
+      savedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}saved_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ChannelBackupsTable createAlias(String alias) {
+    return $ChannelBackupsTable(attachedDatabase, alias);
+  }
+
+  @override
+  bool get withoutRowId => true;
+}
+
+class ChannelBackupRecord extends DataClass
+    implements Insertable<ChannelBackupRecord> {
+  final int sourceId;
+  final String key;
+  final String name;
+  final String nameNorm;
+  final String? tvgId;
+  final int savedAt;
+  const ChannelBackupRecord({
+    required this.sourceId,
+    required this.key,
+    required this.name,
+    required this.nameNorm,
+    this.tvgId,
+    required this.savedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['source_id'] = Variable<int>(sourceId);
+    map['key'] = Variable<String>(key);
+    map['name'] = Variable<String>(name);
+    map['name_norm'] = Variable<String>(nameNorm);
+    if (!nullToAbsent || tvgId != null) {
+      map['tvg_id'] = Variable<String>(tvgId);
+    }
+    map['saved_at'] = Variable<int>(savedAt);
+    return map;
+  }
+
+  ChannelBackupsCompanion toCompanion(bool nullToAbsent) {
+    return ChannelBackupsCompanion(
+      sourceId: Value(sourceId),
+      key: Value(key),
+      name: Value(name),
+      nameNorm: Value(nameNorm),
+      tvgId: tvgId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tvgId),
+      savedAt: Value(savedAt),
+    );
+  }
+
+  factory ChannelBackupRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ChannelBackupRecord(
+      sourceId: serializer.fromJson<int>(json['sourceId']),
+      key: serializer.fromJson<String>(json['key']),
+      name: serializer.fromJson<String>(json['name']),
+      nameNorm: serializer.fromJson<String>(json['nameNorm']),
+      tvgId: serializer.fromJson<String?>(json['tvgId']),
+      savedAt: serializer.fromJson<int>(json['savedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sourceId': serializer.toJson<int>(sourceId),
+      'key': serializer.toJson<String>(key),
+      'name': serializer.toJson<String>(name),
+      'nameNorm': serializer.toJson<String>(nameNorm),
+      'tvgId': serializer.toJson<String?>(tvgId),
+      'savedAt': serializer.toJson<int>(savedAt),
+    };
+  }
+
+  ChannelBackupRecord copyWith({
+    int? sourceId,
+    String? key,
+    String? name,
+    String? nameNorm,
+    Value<String?> tvgId = const Value.absent(),
+    int? savedAt,
+  }) => ChannelBackupRecord(
+    sourceId: sourceId ?? this.sourceId,
+    key: key ?? this.key,
+    name: name ?? this.name,
+    nameNorm: nameNorm ?? this.nameNorm,
+    tvgId: tvgId.present ? tvgId.value : this.tvgId,
+    savedAt: savedAt ?? this.savedAt,
+  );
+  ChannelBackupRecord copyWithCompanion(ChannelBackupsCompanion data) {
+    return ChannelBackupRecord(
+      sourceId: data.sourceId.present ? data.sourceId.value : this.sourceId,
+      key: data.key.present ? data.key.value : this.key,
+      name: data.name.present ? data.name.value : this.name,
+      nameNorm: data.nameNorm.present ? data.nameNorm.value : this.nameNorm,
+      tvgId: data.tvgId.present ? data.tvgId.value : this.tvgId,
+      savedAt: data.savedAt.present ? data.savedAt.value : this.savedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChannelBackupRecord(')
+          ..write('sourceId: $sourceId, ')
+          ..write('key: $key, ')
+          ..write('name: $name, ')
+          ..write('nameNorm: $nameNorm, ')
+          ..write('tvgId: $tvgId, ')
+          ..write('savedAt: $savedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(sourceId, key, name, nameNorm, tvgId, savedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ChannelBackupRecord &&
+          other.sourceId == this.sourceId &&
+          other.key == this.key &&
+          other.name == this.name &&
+          other.nameNorm == this.nameNorm &&
+          other.tvgId == this.tvgId &&
+          other.savedAt == this.savedAt);
+}
+
+class ChannelBackupsCompanion extends UpdateCompanion<ChannelBackupRecord> {
+  final Value<int> sourceId;
+  final Value<String> key;
+  final Value<String> name;
+  final Value<String> nameNorm;
+  final Value<String?> tvgId;
+  final Value<int> savedAt;
+  const ChannelBackupsCompanion({
+    this.sourceId = const Value.absent(),
+    this.key = const Value.absent(),
+    this.name = const Value.absent(),
+    this.nameNorm = const Value.absent(),
+    this.tvgId = const Value.absent(),
+    this.savedAt = const Value.absent(),
+  });
+  ChannelBackupsCompanion.insert({
+    required int sourceId,
+    required String key,
+    required String name,
+    required String nameNorm,
+    this.tvgId = const Value.absent(),
+    required int savedAt,
+  }) : sourceId = Value(sourceId),
+       key = Value(key),
+       name = Value(name),
+       nameNorm = Value(nameNorm),
+       savedAt = Value(savedAt);
+  static Insertable<ChannelBackupRecord> custom({
+    Expression<int>? sourceId,
+    Expression<String>? key,
+    Expression<String>? name,
+    Expression<String>? nameNorm,
+    Expression<String>? tvgId,
+    Expression<int>? savedAt,
+  }) {
+    return RawValuesInsertable({
+      if (sourceId != null) 'source_id': sourceId,
+      if (key != null) 'key': key,
+      if (name != null) 'name': name,
+      if (nameNorm != null) 'name_norm': nameNorm,
+      if (tvgId != null) 'tvg_id': tvgId,
+      if (savedAt != null) 'saved_at': savedAt,
+    });
+  }
+
+  ChannelBackupsCompanion copyWith({
+    Value<int>? sourceId,
+    Value<String>? key,
+    Value<String>? name,
+    Value<String>? nameNorm,
+    Value<String?>? tvgId,
+    Value<int>? savedAt,
+  }) {
+    return ChannelBackupsCompanion(
+      sourceId: sourceId ?? this.sourceId,
+      key: key ?? this.key,
+      name: name ?? this.name,
+      nameNorm: nameNorm ?? this.nameNorm,
+      tvgId: tvgId ?? this.tvgId,
+      savedAt: savedAt ?? this.savedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sourceId.present) {
+      map['source_id'] = Variable<int>(sourceId.value);
+    }
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (nameNorm.present) {
+      map['name_norm'] = Variable<String>(nameNorm.value);
+    }
+    if (tvgId.present) {
+      map['tvg_id'] = Variable<String>(tvgId.value);
+    }
+    if (savedAt.present) {
+      map['saved_at'] = Variable<int>(savedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChannelBackupsCompanion(')
+          ..write('sourceId: $sourceId, ')
+          ..write('key: $key, ')
+          ..write('name: $name, ')
+          ..write('nameNorm: $nameNorm, ')
+          ..write('tvgId: $tvgId, ')
+          ..write('savedAt: $savedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $WatchProgressTable extends WatchProgress
     with TableInfo<$WatchProgressTable, WatchProgressRecord> {
   @override
@@ -8798,6 +9136,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ChannelListItemsTable channelListItems = $ChannelListItemsTable(
     this,
   );
+  late final $ChannelBackupsTable channelBackups = $ChannelBackupsTable(this);
   late final $WatchProgressTable watchProgress = $WatchProgressTable(this);
   late final $RecentChannelsTable recentChannels = $RecentChannelsTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
@@ -8867,6 +9206,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     favorites,
     channelLists,
     channelListItems,
+    channelBackups,
     watchProgress,
     recentChannels,
     settings,
@@ -9002,6 +9342,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('channel_list_items', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sources',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('channel_backups', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(

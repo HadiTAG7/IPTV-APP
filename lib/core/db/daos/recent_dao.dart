@@ -69,10 +69,11 @@ class RecentDao extends DatabaseAccessor<AppDatabase> {
     final rows = await customSelect(
       'SELECT c.* FROM recent_channels r JOIN channels c '
       'ON c.source_id = r.source_id AND c."key" = r."key" '
-      'WHERE r.source_id = ?1 '
+      'JOIN sources s ON s.id = c.source_id '
+      'WHERE r.source_id = ?1 AND c.first_gen <= s.generation '
       'ORDER BY r.last_watched_at DESC, r.rowid DESC LIMIT ?2',
       variables: [Variable.withInt(sourceId), Variable.withInt(limit)],
-      readsFrom: {db.recentChannels, db.channels},
+      readsFrom: {db.recentChannels, db.channels, db.sources},
     ).get();
     return [for (final r in rows) db.channels.map(r.data).toRow()];
   }

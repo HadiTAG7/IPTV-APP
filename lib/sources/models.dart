@@ -284,6 +284,8 @@ class PlayableRef {
     this.ext,
     this.headers = const {},
     this.title,
+    this.catchupStart,
+    this.catchupDurationMin,
   });
 
   final PlayableKind kind;
@@ -294,6 +296,18 @@ class PlayableRef {
   final String? ext;
   final Map<String, String> headers;
   final String? title;
+
+  /// For Xtream catch-up/archive playback: programme start time (UTC) and
+  /// duration in minutes. Null for normal live/VOD playback.
+  final DateTime? catchupStart;
+  final int? catchupDurationMin;
+
+  /// Whether this reference requests catch-up/archive playback of a past
+  /// live programme.
+  bool get isCatchup =>
+      kind == PlayableKind.live &&
+      catchupStart != null &&
+      (catchupDurationMin ?? 0) > 0;
 }
 
 /// A fully resolved request for a player engine.
@@ -303,6 +317,7 @@ class StreamRequest {
     required this.kind,
     this.headers = const {},
     this.isHls = false,
+    this.isCatchup = false,
     this.startAt,
     this.title,
   });
@@ -313,10 +328,13 @@ class StreamRequest {
 
   /// True when the URL is known to be HLS (`.m3u8`).
   final bool isHls;
+
+  /// True for a recorded catch-up/archive stream (seekable, finite, not live).
+  final bool isCatchup;
   final Duration? startAt;
   final String? title;
 
-  bool get isLive => kind == PlayableKind.live;
+  bool get isLive => kind == PlayableKind.live && !isCatchup;
 
   StreamRequest copyWith({String? url, bool? isHls, Duration? startAt}) =>
       StreamRequest(
@@ -324,6 +342,7 @@ class StreamRequest {
         kind: kind,
         headers: headers,
         isHls: isHls ?? this.isHls,
+        isCatchup: isCatchup,
         startAt: startAt ?? this.startAt,
         title: title,
       );

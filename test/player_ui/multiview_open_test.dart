@@ -1,7 +1,8 @@
-// Opening the split screen from the player (desktop only). Synthetic data.
+// Opening the split screen from the player. Synthetic data.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:iptv_player/core/platform/device_caps.dart';
 import 'package:iptv_player/epg/epg_providers.dart';
 import 'package:iptv_player/l10n/gen/app_localizations.dart';
 import 'package:iptv_player/player/connection_budget.dart';
@@ -108,17 +109,109 @@ void main() {
     });
   });
 
-  group('never offered', () {
-    testWidgets('on Android TV and phones', (tester) async {
-      for (final tv in [true, false]) {
+  forLocales((locale) {
+    testWidgets(
+      'TV remote switches audio, picks channels and limits the layout (${locale.languageCode})',
+      (tester) async {
         final rig = PlayerRig()..autoPlay();
         final id = await seedLive(rig);
         await pumpSplitApp(
           tester,
           rig,
-          tv: tv,
+          tv: true,
+          locale: locale,
           platform: TargetPlatform.android,
         );
+        final l10n = await AppLocalizations.delegate.load(locale);
+        await openPlayerFor(tester, liveRequest(id));
+        await press(tester, menuKey);
+        // The new action follows the established remote shortcuts.
+        final choices = find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(ListTile),
+        );
+        final count = choices.evaluate().length;
+        for (var i = 1; i < count; i++) {
+          await press(tester, LogicalKeyboardKey.arrowDown);
+        }
+        await press(tester, LogicalKeyboardKey.select);
+        await settleSplit(tester);
+        expect(slot(0), findsOneWidget);
+        expect(slot(1), findsOneWidget);
+        await press(tester, LogicalKeyboardKey.keyL);
+        await press(tester, LogicalKeyboardKey.keyO);
+        expect(slot(2), findsNothing);
+        expect(find.byType(AlertDialog), findsNothing);
+
+        final rtl = locale == ar;
+        await press(
+          tester,
+          rtl ? LogicalKeyboardKey.arrowLeft : LogicalKeyboardKey.arrowRight,
+        );
+        expect(isActive(1), isTrue);
+        await press(tester, LogicalKeyboardKey.select);
+        await openedPicker(tester);
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        await press(tester, LogicalKeyboardKey.select);
+        await settleSplit(tester);
+        final first = engineFor(rig, '/ch1.');
+        final second = engineFor(rig, '/ch2.');
+        expect(first.muted, isTrue);
+        expect(second.muted, isFalse);
+        await press(
+          tester,
+          rtl ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft,
+        );
+        expect(first.muted, isFalse);
+        expect(second.muted, isTrue);
+
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(find.text(l10n.multiviewRemoveChannel), findsOneWidget);
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        await press(tester, LogicalKeyboardKey.select);
+        expect(inSlot(0, find.text(l10n.multiviewAddChannel)), findsOneWidget);
+        final container = containerOf(tester);
+        expect(container.read(multiViewTilesProvider), {1: id});
+        await tester.binding.handlePopRoute();
+        await settleSplit(tester);
+        expect(container.read(multiViewTilesProvider), isEmpty);
+        expect(rig.window, isEmpty);
+        await disposeRig(tester, rig);
+      },
+    );
+  });
+
+  testWidgets('TV refuses a second stream on a one-connection account', (
+    tester,
+  ) async {
+    final rig = PlayerRig()..autoPlay();
+    final id = await seedXtream(rig);
+    await pumpSplitApp(tester, rig, tv: true, platform: TargetPlatform.android);
+    await openSplit(tester, xtreamRequest(id, '501'));
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    await press(tester, LogicalKeyboardKey.select);
+    await openedPicker(tester);
+    await press(tester, LogicalKeyboardKey.select);
+    await settleSplit(tester);
+    expect(find.byKey(const ValueKey('multiview-in-use')), findsOneWidget);
+    expect(containerOf(tester).read(multiViewTilesProvider), {0: id});
+    expect(rig.openedUrls, hasLength(2)); // Main player, then the first tile.
+    await disposeRig(tester, rig);
+  });
+
+  group('never offered', () {
+    testWidgets('on phones, low-memory TVs and single-decoder TVs', (
+      tester,
+    ) async {
+      for (final caps in [
+        phoneCaps,
+        const DeviceCaps(uiModeTv: true, totalRamMb: 2048),
+        const DeviceCaps(leanback: true, avcDecoderInstances: 1),
+      ]) {
+        final rig = PlayerRig()..autoPlay();
+        final id = await seedLive(rig);
+        await pumpPlayerApp(tester, rig, tv: caps.isTv, caps: caps);
         final l10n = await AppLocalizations.delegate.load(en);
         await openPlayerFor(tester, liveRequest(id));
         await press(tester, LogicalKeyboardKey.arrowRight);

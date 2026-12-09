@@ -73,10 +73,10 @@ class Cloud {
   int? cutAfter;
 }
 
-/// A device whose zlib writes another gzip header, as Windows does (OS byte
-/// 10, where Android and Linux write 3).
-class WindowsZlibStore extends LocalSyncStore {
-  WindowsZlibStore(super.db);
+/// A device that uses the other platform's gzip OS byte for every export.
+class OtherPlatformZlibStore extends LocalSyncStore {
+  OtherPlatformZlibStore(super.db);
+  static final _osByte = gzip.encode(const <int>[])[9] == 10 ? 3 : 10;
   @override
   Future<SyncData> export() async {
     final data = await super.export();
@@ -87,7 +87,7 @@ class WindowsZlibStore extends LocalSyncStore {
         for (var i = 0; i < (r['fileParts'] as int); i++)
           data['file:$sid:$i']!['data'] as String,
       ].join();
-      final bytes = base64Decode(encoded)..[9] = 10;
+      final bytes = base64Decode(encoded)..[9] = _osByte;
       final patched = base64Encode(bytes);
       for (var i = 0; i < (r['fileParts'] as int); i++) {
         data['file:$sid:$i'] = {
@@ -813,7 +813,7 @@ void main() {
         db: phone,
         api: FakeApi(cloud),
         vault: MemoryVault(),
-        local: WindowsZlibStore(phone),
+        local: OtherPlatformZlibStore(phone),
       );
       b = AccountController(
         db: tv,
@@ -874,8 +874,8 @@ void main() {
       );
       final store = LocalSyncStore(phone, directory: () async => temp);
       final local = await store.export();
-      // What an older Windows device uploads for the same playlist.
-      final target = await WindowsZlibStore(phone).export();
+      // An older device encodes the same file with another gzip OS byte.
+      final target = await OtherPlatformZlibStore(phone).export();
       expect(syncChanges(local, target), isNotEmpty);
       expect((await store.apply(target)).imports, isEmpty);
       expect((await phone.sourcesDao.configFor(id))!.url, file.path);
@@ -1187,9 +1187,9 @@ void main() {
         expect(
           [
             for (final f in temp.listSync(recursive: true))
-              if (f is File) f.path,
+              if (f is File) f.uri,
           ],
-          [copy.path],
+          [copy.uri],
         );
       } finally {
         await temp.delete(recursive: true);
@@ -1448,7 +1448,7 @@ void main() {
         db: phone,
         api: FakeApi(cloud),
         vault: MemoryVault(),
-        local: WindowsZlibStore(phone),
+        local: OtherPlatformZlibStore(phone),
       );
       b = AccountController(
         db: tv,

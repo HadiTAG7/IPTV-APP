@@ -321,6 +321,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       SettingsSection(l10n.settingsPlayer, large: large),
       SettingsTile(
+        key: const ValueKey('settings-playLastChannelOnStart'),
+        large: large,
+        icon: Icons.play_circle_outline,
+        title: l10n.settingsPlayLastChannelOnStart,
+        value: s.playLastChannelOnStart ? l10n.commonOn : l10n.commonOff,
+        trailing: _switch(
+          large,
+          s.playLastChannelOnStart,
+          _settings.setPlayLastChannelOnStart,
+        ),
+        onSelect: () =>
+            _settings.setPlayLastChannelOnStart(!s.playLastChannelOnStart),
+      ),
+      SettingsTile(
         key: const ValueKey('settings-liveEngine'),
         large: large,
         icon: Icons.live_tv_outlined,

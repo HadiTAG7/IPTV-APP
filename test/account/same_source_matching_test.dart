@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iptv_player/account/local_sync_store.dart';
 import 'package:iptv_player/sources/models.dart';
+import 'package:iptv_player/sources/source_repository.dart'
+    show normalizeSourceUrlForMatch;
 
 import '../unit/db/db_test_utils.dart';
 

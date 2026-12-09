@@ -1613,8 +1613,485 @@ class Shape19 extends i0.VersionedTable {
       columnsByName['json']! as i1.GeneratedColumn<String>;
 }
 
+final class Schema3 extends i0.VersionedSchema {
+  Schema3({required super.database}) : super(version: 3);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    sources,
+    secrets,
+    categories,
+    categoryItems,
+    channels,
+    movies,
+    series,
+    episodes,
+    detailCache,
+    epgSources,
+    epgChannels,
+    programmes,
+    channelEpgMap,
+    channelPrefs,
+    favorites,
+    channelLists,
+    channelListItems,
+    channelBackups,
+    watchProgress,
+    recentChannels,
+    settings,
+    categoryItemsItem,
+    channelsNum,
+    channelsTvgId,
+    moviesName,
+    seriesName,
+    episodesSeries,
+    epgSourcesUrl,
+    channelEpgMapGuide,
+    channelListsSource,
+    watchProgressUpdated,
+    recentChannelsTime,
+  ];
+  late final Shape0 sources = Shape0(
+    source: i0.VersionedTable(
+      entityName: 'sources',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_10,
+        _column_11,
+        _column_12,
+        _column_13,
+        _column_14,
+        _column_15,
+        _column_16,
+        _column_17,
+        _column_18,
+        _column_19,
+        _column_20,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape1 secrets = Shape1(
+    source: i0.VersionedTable(
+      entityName: 'secrets',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(source_id, name)'],
+      columns: [_column_21, _column_1, _column_22],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape2 categories = Shape2(
+    source: i0.VersionedTable(
+      entityName: 'categories',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(source_id, kind, "key")'],
+      columns: [
+        _column_21,
+        _column_2,
+        _column_23,
+        _column_1,
+        _column_24,
+        _column_20,
+        _column_25,
+        _column_26,
+        _column_27,
+        _column_28,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape3 categoryItems = Shape3(
+    source: i0.VersionedTable(
+      entityName: 'category_items',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(source_id, generation, kind, category_key, position)',
+      ],
+      columns: [
+        _column_21,
+        _column_27,
+        _column_2,
+        _column_29,
+        _column_30,
+        _column_31,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape4 channels = Shape4(
+    source: i0.VersionedTable(
+      entityName: 'channels',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(source_id, "key")'],
+      columns: [
+        _column_21,
+        _column_23,
+        _column_32,
+        _column_1,
+        _column_24,
+        _column_33,
+        _column_34,
+        _column_35,
+        _column_36,
+        _column_37,
+        _column_38,
+        _column_39,
+        _column_40,
+        _column_41,
+        _column_42,
+        _column_27,
+        _column_28,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape5 movies = Shape5(
+    source: i0.VersionedTable(
+      entityName: 'movies',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(source_id, "key")'],
+      columns: [
+        _column_21,
+        _column_23,
+        _column_1,
+        _column_24,
+        _column_43,
+        _column_44,
+        _column_45,
+        _column_46,
+        _column_36,
+        _column_37,
+        _column_47,
+        _column_27,
+        _column_28,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape6 series = Shape6(
+    source: i0.VersionedTable(
+      entityName: 'series',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(source_id, "key")'],
+      columns: [
+        _column_21,
+        _column_23,
+        _column_1,
+        _column_24,
+        _column_43,
+        _column_44,
+        _column_45,
+        _column_48,
+        _column_27,
+        _column_28,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape7 episodes = Shape7(
+    source: i0.VersionedTable(
+      entityName: 'episodes',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(source_id, "key")'],
+      columns: [
+        _column_21,
+        _column_49,
+        _column_23,
+        _column_50,
+        _column_51,
+        _column_52,
+        _column_46,
+        _column_36,
+        _column_37,
+        _column_53,
+        _column_48,
+        _column_54,
+        _column_55,
+        _column_56,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape8 detailCache = Shape8(
+    source: i0.VersionedTable(
+      entityName: 'detail_cache',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(source_id, kind, "key")'],
+      columns: [_column_21, _column_2, _column_23, _column_57, _column_58],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape9 epgSources = Shape9(
+    source: i0.VersionedTable(
+      entityName: 'epg_sources',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_21,
+        _column_3,
+        _column_59,
+        _column_60,
+        _column_61,
+        _column_62,
+        _column_63,
+        _column_64,
+        _column_65,
+        _column_66,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape10 epgChannels = Shape10(
+    source: i0.VersionedTable(
+      entityName: 'epg_channels',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(epg_source_id, xmltv_id)'],
+      columns: [_column_67, _column_68, _column_69, _column_70, _column_71],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape11 programmes = Shape11(
+    source: i0.VersionedTable(
+      entityName: 'programmes',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(epg_source_id, xmltv_id, start_utc)'],
+      columns: [
+        _column_67,
+        _column_68,
+        _column_72,
+        _column_73,
+        _column_74,
+        _column_75,
+        _column_76,
+        _column_77,
+        _column_71,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape12 channelEpgMap = Shape12(
+    source: i0.VersionedTable(
+      entityName: 'channel_epg_map',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(source_id, channel_key)'],
+      columns: [_column_21, _column_78, _column_67, _column_68, _column_79],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape13 channelPrefs = Shape13(
+    source: i0.VersionedTable(
+      entityName: 'channel_prefs',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(source_id, channel_key)'],
+      columns: [_column_21, _column_78, _column_80, _column_81, _column_82],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape14 favorites = Shape14(
+    source: i0.VersionedTable(
+      entityName: 'favorites',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(source_id, kind, "key")'],
+      columns: [_column_21, _column_2, _column_23, _column_83, _column_30],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape15 channelLists = Shape15(
+    source: i0.VersionedTable(
+      entityName: 'channel_lists',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [_column_0, _column_21, _column_1, _column_30, _column_84],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape16 channelListItems = Shape16(
+    source: i0.VersionedTable(
+      entityName: 'channel_list_items',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(list_id, "key")'],
+      columns: [_column_85, _column_23, _column_30, _column_83],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape20 channelBackups = Shape20(
+    source: i0.VersionedTable(
+      entityName: 'channel_backups',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(source_id, "key")'],
+      columns: [
+        _column_21,
+        _column_23,
+        _column_1,
+        _column_24,
+        _column_34,
+        _column_92,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape17 watchProgress = Shape17(
+    source: i0.VersionedTable(
+      entityName: 'watch_progress',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(source_id, kind, "key")'],
+      columns: [
+        _column_21,
+        _column_2,
+        _column_23,
+        _column_86,
+        _column_87,
+        _column_88,
+        _column_89,
+        _column_90,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape18 recentChannels = Shape18(
+    source: i0.VersionedTable(
+      entityName: 'recent_channels',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(source_id, "key")'],
+      columns: [_column_21, _column_23, _column_91],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape19 settings = Shape19(
+    source: i0.VersionedTable(
+      entityName: 'settings',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY("key")'],
+      columns: [_column_23, _column_57],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index categoryItemsItem = i1.Index(
+    'category_items_item',
+    'CREATE INDEX category_items_item ON category_items (source_id, kind, item_key)',
+  );
+  final i1.Index channelsNum = i1.Index(
+    'channels_num',
+    'CREATE INDEX channels_num ON channels (source_id, num, name_norm, "key")',
+  );
+  final i1.Index channelsTvgId = i1.Index(
+    'channels_tvg_id',
+    'CREATE INDEX channels_tvg_id ON channels (tvg_id)',
+  );
+  final i1.Index moviesName = i1.Index(
+    'movies_name',
+    'CREATE INDEX movies_name ON movies (source_id, name_norm, "key")',
+  );
+  final i1.Index seriesName = i1.Index(
+    'series_name',
+    'CREATE INDEX series_name ON series (source_id, name_norm, "key")',
+  );
+  final i1.Index episodesSeries = i1.Index(
+    'episodes_series',
+    'CREATE INDEX episodes_series ON episodes (source_id, series_key, season, number)',
+  );
+  final i1.Index epgSourcesUrl = i1.Index(
+    'epg_sources_url',
+    'CREATE UNIQUE INDEX epg_sources_url ON epg_sources (source_id, url)',
+  );
+  final i1.Index channelEpgMapGuide = i1.Index(
+    'channel_epg_map_guide',
+    'CREATE INDEX channel_epg_map_guide ON channel_epg_map (epg_source_id, xmltv_id)',
+  );
+  final i1.Index channelListsSource = i1.Index(
+    'channel_lists_source',
+    'CREATE INDEX channel_lists_source ON channel_lists (source_id, position)',
+  );
+  final i1.Index watchProgressUpdated = i1.Index(
+    'watch_progress_updated',
+    'CREATE INDEX watch_progress_updated ON watch_progress (source_id, updated_at)',
+  );
+  final i1.Index recentChannelsTime = i1.Index(
+    'recent_channels_time',
+    'CREATE INDEX recent_channels_time ON recent_channels (source_id, last_watched_at)',
+  );
+}
+
+class Shape20 extends i0.VersionedTable {
+  Shape20({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get sourceId =>
+      columnsByName['source_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get key =>
+      columnsByName['key']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get name =>
+      columnsByName['name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get nameNorm =>
+      columnsByName['name_norm']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get tvgId =>
+      columnsByName['tvg_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get savedAt =>
+      columnsByName['saved_at']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_92(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'saved_at',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
+  required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -1623,6 +2100,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from1To2(migrator, schema);
         return 2;
+      case 2:
+        final schema = Schema3(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from2To3(migrator, schema);
+        return 3;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -1631,6 +2113,7 @@ i0.MigrationStepWithVersion migrationSteps({
 
 i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
+  required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
 }) => i0.VersionedSchema.stepByStepHelper(
-  step: migrationSteps(from1To2: from1To2),
+  step: migrationSteps(from1To2: from1To2, from2To3: from2To3),
 );

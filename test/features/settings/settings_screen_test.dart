@@ -24,6 +24,7 @@ const _rowOrder = [
   'settings-language',
   'settings-deviceMode',
   'settings-lite',
+  'settings-playLastChannelOnStart',
   'settings-liveEngine',
   'settings-vodEngine',
   'settings-exoView',
@@ -386,6 +387,9 @@ void main() {
     expect(now().formFactor, FormFactorOverride.tv);
     await pick('settings-lite', LiteSetting.auto, LiteSetting.on);
     expect(now().lite, LiteSetting.on);
+    await moveTo(tester, const ValueKey('settings-playLastChannelOnStart'));
+    await press(tester, LogicalKeyboardKey.select);
+    expect(now().playLastChannelOnStart, isTrue);
     await pick('settings-liveEngine', EngineSetting.auto, EngineSetting.mpv);
     expect(now().liveEngine, EngineSetting.mpv);
     await pick('settings-vodEngine', EngineSetting.auto, EngineSetting.exo);
@@ -426,6 +430,7 @@ void main() {
     final saved = await h.savedSettings(tester);
     expect(saved, containsPair('formFactor', 'tv'));
     expect(saved, containsPair('lite', 'on'));
+    expect(saved, containsPair('playLastChannelOnStart', true));
     expect(saved, containsPair('liveEngine', 'mpv'));
     expect(saved, containsPair('vodEngine', 'exo'));
     expect(saved, containsPair('exoView', 'platform'));

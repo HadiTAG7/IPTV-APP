@@ -92,9 +92,24 @@ const syncFields = <String, Set<String>>{
     'fileHash',
   },
   'file': {'type', 'source', 'part', 'data'},
-  'favorite': {'type', 'source', 'kind', 'key', 'position', 'addedAt'},
+  'favorite': {
+    'type',
+    'source',
+    'kind',
+    'key',
+    'position',
+    'addedAt',
+    ...channelBackupFields,
+  },
   'list': {'type', 'source', 'list', 'name', 'position', 'createdAt'},
-  'item': {'type', 'list', 'key', 'position', 'addedAt'},
+  'item': {
+    'type',
+    'list',
+    'key',
+    'position',
+    'addedAt',
+    ...channelBackupFields,
+  },
   'progress': {
     'type',
     'source',
@@ -110,6 +125,24 @@ const syncFields = <String, Set<String>>{
   'preferences': {'type', 'locale', 'preferredAudioLang', 'preferredSubLang'},
 };
 
+/// Optional fields of a live favourite or a list entry: the channel's name
+/// and guide ID as last seen in a catalog (see `ChannelBackupsDao`), so a
+/// device that receives the entry can re-link it once the channel has a new
+/// key. Absent in records of earlier versions, which keep them as received.
+const channelBackupFields = {'channelName', 'tvgId'};
+
+/// Whether favourite or list entry [a] and [b] differ in no more than
+/// their position and backup name: an entry that only moved, or whose
+/// backup changed, is no re-add.
+bool _sameEntry(Map<String, Object?> a, Map<String, Object?> b) {
+  Map<String, Object?> bare(Map<String, Object?> r) => {
+    for (final e in r.entries)
+      if (e.key != 'position' && !channelBackupFields.contains(e.key))
+        e.key: e.value,
+  };
+  return syncEqual(bare(a), bare(b));
+}
+
 /// Fields of a source record that name its playlist file and chunks.
 const _playlistFields = {'kind', 'url', 'fileParts', 'fileHash'};
 
@@ -122,7 +155,7 @@ const _playlistFields = {'kind', 'url', 'fileParts', 'fileHash'};
 /// * A record deleted elsewhere wins over an edit made here before this
 ///   device heard of it: reviving a source or list alone would drop its
 ///   contents, and a list entry or favourite that only moved (a removal
-///   here renumbers the rest) is no re-add.
+///   here renumbers the rest) or whose backup name changed is no re-add.
 /// * Positions follow the account's order as now read, changed only as
 ///   this device changed its own (see [_place]): a removal here renumbers
 ///   the entries after it, which is no move, and the order the account
@@ -150,8 +183,7 @@ Map<String, Map<String, Object?>?> pendingSyncChanges(
     if (r == null || base == null || !deleted.contains(key)) return false;
     return switch (r['type']) {
       'source' || 'list' => true,
-      'item' ||
-      'favorite' => syncEqual({...r, 'position': 0}, {...base, 'position': 0}),
+      'item' || 'favorite' => _sameEntry(r, base),
       _ => false,
     };
   });

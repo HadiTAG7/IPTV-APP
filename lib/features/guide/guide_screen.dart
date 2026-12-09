@@ -8,6 +8,7 @@ import '../../app/providers.dart';
 import '../../core/db/app_db.dart';
 import '../../epg/epg_providers.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../sources/models.dart';
 import '../../sources/source_repository.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
@@ -15,6 +16,8 @@ import 'guide_data.dart';
 import 'guide_format.dart';
 import 'guide_grid.dart';
 import 'guide_phone.dart';
+import 'guide_reminders.dart';
+import 'guide_search.dart';
 import 'guide_widgets.dart';
 import 'providers.dart';
 
@@ -154,6 +157,14 @@ class _GuidePageState extends ConsumerState<_GuidePage> {
     final channelLists = ref.watch(guideChannelListsProvider(id));
     final picked = ref.watch(guideFilterProvider(id));
     final status = ref.watch(guideRefreshProvider(id));
+    final maxCatchupDays = source.kind == SourceKind.xtream
+        ? (ref.watch(guideMaxCatchupDaysProvider(id)).value ?? 0)
+        : 0;
+    final now = ref.read(clockProvider).now();
+    final reminderCount = ref
+        .watch(guideRemindersProvider)
+        .where((r) => r.sourceId == id && !r.isExpiredAt(now))
+        .length;
     ref.listen<GuideRefreshStatus>(
       guideRefreshProvider(id),
       (previous, next) => _onStatus(context, l10n, previous, next),
@@ -240,6 +251,8 @@ class _GuidePageState extends ConsumerState<_GuidePage> {
         key: ValueKey(filter),
         sourceId: id,
         filter: filter,
+        sourceKind: source.kind,
+        maxCatchupDays: maxCatchupDays,
         favoriteKeys: favoriteKeys,
         listKeys: listKeys,
         catalogVersion: source.generation,
@@ -250,6 +263,7 @@ class _GuidePageState extends ConsumerState<_GuidePage> {
         key: ValueKey(filter),
         sourceId: id,
         filter: filter,
+        sourceKind: source.kind,
         favoriteKeys: favoriteKeys,
         listKeys: listKeys,
         catalogVersion: source.generation,
@@ -257,6 +271,10 @@ class _GuidePageState extends ConsumerState<_GuidePage> {
     }
 
     final filterLabel = filter.label(l10n, categoryRows, lists: listRows);
+    final showTools = hasData.value == true;
+    void openSearch() => unawaited(openGuideSearch(context, source: source));
+    void openReminders() =>
+        unawaited(showGuideRemindersDialog(context, sourceId: id));
     final Widget page;
     if (large) {
       page = MediaQuery.withClampedTextScaling(
@@ -270,8 +288,12 @@ class _GuidePageState extends ConsumerState<_GuidePage> {
                 updatedAt: source.lastEpgAt,
                 filterLabel: filterLabel,
                 running: status.isRunning,
+                showSearch: showTools,
+                reminderCount: reminderCount,
                 onFilter: () => unawaited(pickFilter()),
                 onRefresh: refresh,
+                onSearch: openSearch,
+                onReminders: openReminders,
               ),
             ),
             const SizedBox(height: Spacing.sm),
@@ -288,7 +310,11 @@ class _GuidePageState extends ConsumerState<_GuidePage> {
           _PhoneHeader(
             updatedAt: source.lastEpgAt,
             running: status.isRunning,
+            showSearch: showTools,
+            reminderCount: reminderCount,
             onRefresh: refresh,
+            onSearch: openSearch,
+            onReminders: openReminders,
           ),
           _FilterChips(options: options, current: filter, onSelect: select),
           Expanded(
@@ -307,15 +333,23 @@ class _TvHeader extends StatelessWidget {
     required this.updatedAt,
     required this.filterLabel,
     required this.running,
+    required this.showSearch,
+    required this.reminderCount,
     required this.onFilter,
     required this.onRefresh,
+    required this.onSearch,
+    required this.onReminders,
   });
 
   final DateTime? updatedAt;
   final String filterLabel;
   final bool running;
+  final bool showSearch;
+  final int reminderCount;
   final VoidCallback onFilter;
   final VoidCallback onRefresh;
+  final VoidCallback onSearch;
+  final VoidCallback onReminders;
 
   @override
   Widget build(BuildContext context) {
@@ -342,7 +376,7 @@ class _TvHeader extends StatelessWidget {
           key: const ValueKey('guide-filter'),
           icon: Icons.filter_list,
           label: filterLabel,
-          maxLabelWidth: 180,
+          maxLabelWidth: 140,
           onSelect: onFilter,
         ),
         const SizedBox(width: Spacing.sm),
@@ -351,8 +385,33 @@ class _TvHeader extends StatelessWidget {
           icon: Icons.refresh,
           label: running ? l10n.guideUpdating : l10n.guideRefresh,
           busy: running,
+          maxLabelWidth: 140,
           onSelect: onRefresh,
         ),
+        if (showSearch) ...[
+          const SizedBox(width: Spacing.sm),
+          GuideHeaderButton(
+            key: const ValueKey('guide-search'),
+            icon: Icons.search,
+            label: l10n.guideSearch,
+            maxLabelWidth: 120,
+            onSelect: onSearch,
+          ),
+        ],
+        if (showSearch || reminderCount > 0) ...[
+          const SizedBox(width: Spacing.sm),
+          GuideHeaderButton(
+            key: const ValueKey('guide-reminders'),
+            icon: reminderCount > 0
+                ? Icons.notifications_active
+                : Icons.notifications_outlined,
+            label: reminderCount > 0
+                ? l10n.guideRemindersCount(reminderCount)
+                : l10n.guideReminders,
+            maxLabelWidth: 130,
+            onSelect: onReminders,
+          ),
+        ],
       ],
     );
   }
@@ -362,12 +421,20 @@ class _PhoneHeader extends StatelessWidget {
   const _PhoneHeader({
     required this.updatedAt,
     required this.running,
+    required this.showSearch,
+    required this.reminderCount,
     required this.onRefresh,
+    required this.onSearch,
+    required this.onReminders,
   });
 
   final DateTime? updatedAt;
   final bool running;
+  final bool showSearch;
+  final int reminderCount;
   final VoidCallback onRefresh;
+  final VoidCallback onSearch;
+  final VoidCallback onReminders;
 
   @override
   Widget build(BuildContext context) {
@@ -399,6 +466,25 @@ class _PhoneHeader extends StatelessWidget {
               ],
             ),
           ),
+          if (showSearch)
+            IconButton(
+              key: const ValueKey('guide-search'),
+              tooltip: l10n.guideSearch,
+              onPressed: onSearch,
+              icon: const Icon(Icons.search),
+            ),
+          if (showSearch || reminderCount > 0)
+            IconButton(
+              key: const ValueKey('guide-reminders'),
+              tooltip: l10n.guideReminders,
+              onPressed: onReminders,
+              icon: reminderCount > 0
+                  ? Badge.count(
+                      count: reminderCount,
+                      child: const Icon(Icons.notifications_active),
+                    )
+                  : const Icon(Icons.notifications_outlined),
+            ),
           if (running)
             Padding(
               padding: const EdgeInsets.all(Spacing.md),

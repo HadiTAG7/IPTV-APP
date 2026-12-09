@@ -31,6 +31,7 @@ import '../multiview/multiview_screen.dart';
 import '../multiview/multiview_tile.dart';
 import '../player_providers.dart';
 import '../session/playback_controller.dart';
+import 'android_picture_in_picture.dart';
 import 'channel_panel.dart';
 import 'paged_zapper.dart';
 import 'play_request.dart';
@@ -53,9 +54,10 @@ enum PlayerAction {
   /// Desktop live: plays the channel in a window of its own.
   detach,
 
-  /// Desktop live: the split screen ([MultiViewScreen]) with the channel
+  /// Desktop or Android TV live: the split screen ([MultiViewScreen]) with the channel
   /// in its first tile.
   split,
+  pictureInPicture,
   audio,
   subtitles,
   aspect,
@@ -190,6 +192,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   FocusWatchdogState? _watchdog;
   bool _depsReady = false;
   bool _landscapeLocked = false;
+  AndroidPictureInPicture? _pip;
+  bool _inPip = false;
+  bool _hidden = false;
 
   DateTime? _seekHeldSince;
   DateTime? _lastSeekRepeat;
@@ -296,6 +301,22 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       _watchdog?.unregister(_rootNode);
       _watchdog = watchdog?..register(_rootNode);
     }
+    final caps = ref.read(deviceCapsProvider);
+    final mobilePip =
+        !kIsWeb &&
+        ref.read(targetPlatformProvider) == TargetPlatform.android &&
+        FormFactorScope.of(context) == FormFactor.phone &&
+        !caps.isTv &&
+        caps.pictureInPicture;
+    if (mobilePip) {
+      _pip ??= AndroidPictureInPicture((active) {
+        if (mounted && !_exiting) setState(() => _inPip = active);
+      });
+    } else {
+      _pip?.dispose();
+      _pip = null;
+      _inPip = false;
+    }
     if (!_depsReady) {
       _depsReady = true;
       if (FormFactorScope.of(context) == FormFactor.phone) _lockLandscape();
@@ -304,6 +325,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   @override
   void dispose() {
+    _pip?.dispose();
     _lifecycle.dispose();
     HardwareKeyboard.instance.removeHandler(_onAnyKey);
     _osdTimer?.cancel();
@@ -440,13 +462,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   void _onLifecycle(AppLifecycleState state) {
     // A closing player leaves the shared controller to the next one.
     if (_exiting) return;
+    // Visible Android PiP is inactive. Hidden/paused means the Activity
+    // actually stopped (including a dismissed or covered PiP window).
     switch (state) {
       case AppLifecycleState.hidden ||
           AppLifecycleState.paused ||
           AppLifecycleState.detached:
+        _hidden = true;
+        _pip?.setEligible(false);
         _session.onBackground();
         unawaited(_controller.onBackground());
       case AppLifecycleState.resumed:
+        _hidden = false;
+        if (_pip != null) _rebuild();
         unawaited(_controller.onForeground());
         _session.onForeground();
       case AppLifecycleState.inactive:
@@ -497,7 +525,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   /// Play/Pause shows what the user meant, not the engine's momentary state
   /// (ExoPlayer is "not playing" while it rebuffers).
-  void _onPlaybackState() => _playing.value = _controller.playIntended;
+  void _onPlaybackState() {
+    final intended = _controller.playIntended;
+    if (_playing.value == intended) return;
+    _playing.value = intended;
+    if (_pip != null && !_exiting) _rebuild();
+  }
 
   void _onZapPreview() {
     final p = _zapPreview?.value;
@@ -902,7 +935,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       if (down) unawaited(_detach());
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.keyS && _canDetach) {
+    if (key == LogicalKeyboardKey.keyS && _canSplit) {
       if (down) unawaited(_splitScreen());
       return KeyEventResult.handled;
     }
@@ -1172,6 +1205,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       _osdVisible = false;
       _statsVisible = false;
     });
+    _pip?.dispose();
     _session.close();
     _osdTimer?.cancel();
     _bannerTimer?.cancel();
@@ -1196,9 +1230,43 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     return stopped;
   }
 
-  /// Whether the channel can go to a window of its own or to the split
-  /// screen: live, on desktop.
+  /// Whether the channel can go to a window of its own.
   bool get _canDetach => _window != null && _session.isLive && !_exiting;
+
+  bool get _canSplit {
+    if (_canDetach) return true;
+    final caps = ref.read(deviceCapsProvider);
+    return !_exiting &&
+        _session.isLive &&
+        !kIsWeb &&
+        ref.read(targetPlatformProvider) == TargetPlatform.android &&
+        caps.isTv &&
+        FormFactorScope.isTv(context) &&
+        !caps.lite &&
+        !ref.read(liteModeProvider) &&
+        caps.avcDecoderInstances != 1;
+  }
+
+  bool get _canEnterPip =>
+      _pip != null &&
+      !_hidden &&
+      !_exiting &&
+      !_cardShown &&
+      _controller.phase == PlaybackPhase.playing &&
+      _controller.playIntended;
+
+  Future<void> _enterPip() async {
+    if (!_canEnterPip) return;
+    // A choice dialog may just have popped, before build sees its dismissal.
+    _pip!.setEligible(true);
+    if (!await _pip!.enter() && mounted && !_exiting) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).playerPipUnavailable),
+        ),
+      );
+    }
+  }
 
   /// Opens the split screen with this channel in its first tile: the
   /// player stops its stream and closes first, and only then does the tile
@@ -1207,7 +1275,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   /// else (a separate window's Retry) takes the connection in between. The
   /// window stays as it is (fullscreen or not).
   Future<void> _splitScreen() async {
-    if (!_canDetach) return;
+    if (!_canSplit) return;
     final s = _session;
     final row = s.channel;
     final first = MultiViewChannel(
@@ -1392,6 +1460,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         await _detach();
       case PlayerAction.split:
         await _splitScreen();
+      case PlayerAction.pictureInPicture:
+        await _enterPip();
       case PlayerAction.audio:
         await _pickAudio();
       case PlayerAction.subtitles:
@@ -1716,8 +1786,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   /// The OSD's buttons and the options list, in order.
   List<PlayerAction> _actions() => [
     if (_session.isLive) PlayerAction.channels,
-    if (_canDetach) PlayerAction.detach,
-    if (_canDetach) PlayerAction.split,
+    if (_canDetach) ...[PlayerAction.detach, PlayerAction.split],
+    if (_canEnterPip) PlayerAction.pictureInPicture,
     PlayerAction.audio,
     PlayerAction.subtitles,
     PlayerAction.aspect,
@@ -1729,12 +1799,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     PlayerAction.sleepTimer,
     if (_session.isLive) PlayerAction.guide,
     PlayerAction.stats,
+    if (_window == null && _canSplit) PlayerAction.split,
   ];
 
   String _label(AppLocalizations l10n, PlayerAction a) => switch (a) {
     PlayerAction.channels => l10n.playerChannels,
     PlayerAction.detach => l10n.playerDetach,
     PlayerAction.split => l10n.playerSplitScreen,
+    PlayerAction.pictureInPicture => l10n.playerPictureInPicture,
     PlayerAction.audio => l10n.playerAudio,
     PlayerAction.subtitles => l10n.playerSubtitles,
     PlayerAction.aspect => l10n.playerAspectRatio,
@@ -1754,6 +1826,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     PlayerAction.channels => Icons.list,
     PlayerAction.detach => Icons.open_in_new,
     PlayerAction.split => Icons.grid_view,
+    PlayerAction.pictureInPicture => Icons.picture_in_picture_alt,
     PlayerAction.audio => Icons.audiotrack_outlined,
     PlayerAction.subtitles => Icons.subtitles_outlined,
     PlayerAction.aspect => Icons.aspect_ratio,
@@ -1795,6 +1868,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final formFactor = FormFactorScope.of(context);
+    _pip?.setEligible(
+      _canEnterPip &&
+          !_panelVisible &&
+          (ModalRoute.isCurrentOf(context) ?? false),
+    );
     final overscan = overscanPadding(formFactor);
     final s = _session;
     final failed = _failed;
@@ -1842,178 +1920,181 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         )
                       : _controller.buildView(aspect: s.aspect),
                 ),
-                Positioned.fill(child: _gestures()),
-                if (!failed && resume == null)
-                  ValueListenableBuilder<PlaybackState>(
-                    valueListenable: _controller.state,
-                    builder: (context, st, _) {
-                      final phase = _controller.phase;
-                      final buffering =
-                          phase == PlaybackPhase.opening ||
-                          (st.buffering && phase == PlaybackPhase.playing);
-                      if (!buffering) return const SizedBox.shrink();
-                      return const Center(
-                        key: ValueKey('player-buffering'),
-                        child: SizedBox.square(
-                          dimension: 44,
-                          child: CircularProgressIndicator(strokeWidth: 3),
-                        ),
-                      );
-                    },
-                  ),
-                if (_bannerVisible &&
-                    !_osdVisible &&
-                    !_cardShown &&
-                    !_panelVisible)
-                  Align(
-                    alignment: AlignmentDirectional.bottomCenter,
-                    child: Padding(
-                      padding: overscan + const EdgeInsets.all(Spacing.lg),
-                      child: _banner(),
+                if (!_inPip) ...[
+                  Positioned.fill(child: _gestures()),
+                  if (!failed && resume == null)
+                    ValueListenableBuilder<PlaybackState>(
+                      valueListenable: _controller.state,
+                      builder: (context, st, _) {
+                        final phase = _controller.phase;
+                        final buffering =
+                            phase == PlaybackPhase.opening ||
+                            (st.buffering && phase == PlaybackPhase.playing);
+                        if (!buffering) return const SizedBox.shrink();
+                        return const Center(
+                          key: ValueKey('player-buffering'),
+                          child: SizedBox.square(
+                            dimension: 44,
+                            child: CircularProgressIndicator(strokeWidth: 3),
+                          ),
+                        );
+                      },
                     ),
-                  ),
-                if (_osdVisible && !_cardShown)
-                  _osd(l10n, overscan, topBar: topBar),
-                SafeArea(
-                  minimum: overscan + const EdgeInsets.all(Spacing.lg),
-                  child: Stack(
-                    children: [
-                      Align(
-                        alignment: Alignment.topCenter,
-                        child: PlayerReconnectBanner(
-                          status: _controller.reconnectStatus,
-                        ),
+                  if (_bannerVisible &&
+                      !_osdVisible &&
+                      !_cardShown &&
+                      !_panelVisible)
+                    Align(
+                      alignment: AlignmentDirectional.bottomCenter,
+                      child: Padding(
+                        padding: overscan + const EdgeInsets.all(Spacing.lg),
+                        child: _banner(),
                       ),
-                      if (_statsVisible)
+                    ),
+                  if (_osdVisible && !_cardShown)
+                    _osd(l10n, overscan, topBar: topBar),
+                  SafeArea(
+                    minimum: overscan + const EdgeInsets.all(Spacing.lg),
+                    child: Stack(
+                      children: [
                         Align(
-                          alignment: AlignmentDirectional.topStart,
-                          child: Padding(
-                            padding: belowTopBar,
-                            child: PlayerStatsOverlay(
-                              controller: _controller,
-                              redactValue: _redact,
-                              hdrDisplay: () {
-                                final caps = ref.read(deviceCapsProvider);
-                                return caps.hdrDisplay
-                                    ? caps.hdrTypes.join(', ')
-                                    : null;
-                              }(),
-                            ),
+                          alignment: Alignment.topCenter,
+                          child: PlayerReconnectBanner(
+                            status: _controller.reconnectStatus,
                           ),
                         ),
-                      if (s.isLive ||
-                          (_sleepTimer.active && !_sleepTimer.confirming))
-                        Align(
-                          alignment: AlignmentDirectional.topEnd,
-                          child: Padding(
-                            padding: belowTopBar,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                if (s.isLive) _numberBadge(),
-                                if (_sleepTimer.active &&
-                                    !_sleepTimer.confirming) ...[
-                                  if (s.isLive)
-                                    const SizedBox(height: Spacing.xs),
-                                  ListenableBuilder(
-                                    listenable: _sleepTimer,
-                                    builder: (context, _) => PlayerSleepBadge(
-                                      remaining:
-                                          _sleepTimer.remaining ??
-                                          Duration.zero,
+                        if (_statsVisible)
+                          Align(
+                            alignment: AlignmentDirectional.topStart,
+                            child: Padding(
+                              padding: belowTopBar,
+                              child: PlayerStatsOverlay(
+                                controller: _controller,
+                                redactValue: _redact,
+                                hdrDisplay: () {
+                                  final caps = ref.read(deviceCapsProvider);
+                                  return caps.hdrDisplay
+                                      ? caps.hdrTypes.join(', ')
+                                      : null;
+                                }(),
+                              ),
+                            ),
+                          ),
+                        if (s.isLive ||
+                            (_sleepTimer.active && !_sleepTimer.confirming))
+                          Align(
+                            alignment: AlignmentDirectional.topEnd,
+                            child: Padding(
+                              padding: belowTopBar,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  if (s.isLive) _numberBadge(),
+                                  if (_sleepTimer.active &&
+                                      !_sleepTimer.confirming) ...[
+                                    if (s.isLive)
+                                      const SizedBox(height: Spacing.xs),
+                                    ListenableBuilder(
+                                      listenable: _sleepTimer,
+                                      builder: (context, _) => PlayerSleepBadge(
+                                        remaining:
+                                            _sleepTimer.remaining ??
+                                            Duration.zero,
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                 ],
-                              ],
+                              ),
                             ),
                           ),
-                        ),
-                      if (_videoTrial case final trial?
-                          when !failed && resume == null)
-                        Center(
-                          child: ListenableBuilder(
-                            listenable: trial,
-                            builder: (context, _) => PlayerVideoOutputTrialCard(
-                              viewLabel: _videoTrialViewLabel ?? '',
-                              secondsLeft: trial.secondsLeft,
-                              keepNode: _videoTrialNode,
-                              onKeep: trial.keep,
-                              onRevert: trial.revert,
+                        if (_videoTrial case final trial?
+                            when !failed && resume == null)
+                          Center(
+                            child: ListenableBuilder(
+                              listenable: trial,
+                              builder: (context, _) =>
+                                  PlayerVideoOutputTrialCard(
+                                    viewLabel: _videoTrialViewLabel ?? '',
+                                    secondsLeft: trial.secondsLeft,
+                                    keepNode: _videoTrialNode,
+                                    onKeep: trial.keep,
+                                    onRevert: trial.revert,
+                                  ),
                             ),
                           ),
-                        ),
-                      if (_sleepTimer.confirming &&
-                          !failed &&
-                          resume == null &&
-                          _videoTrial == null)
-                        Center(
-                          child: ListenableBuilder(
-                            listenable: _sleepTimer,
-                            builder: (context, _) => PlayerSleepWarningCard(
-                              seconds: _sleepTimer.warningSecondsLeft,
-                              keepNode: _sleepKeepNode,
-                              onKeepWatching: _sleepTimer.cancel,
-                              onStopNow: _exit,
+                        if (_sleepTimer.confirming &&
+                            !failed &&
+                            resume == null &&
+                            _videoTrial == null)
+                          Center(
+                            child: ListenableBuilder(
+                              listenable: _sleepTimer,
+                              builder: (context, _) => PlayerSleepWarningCard(
+                                seconds: _sleepTimer.warningSecondsLeft,
+                                keepNode: _sleepKeepNode,
+                                onKeepWatching: _sleepTimer.cancel,
+                                onStopNow: _exit,
+                              ),
                             ),
                           ),
-                        ),
-                      if (countdown != null && next != null && !failed)
-                        Align(
-                          alignment: AlignmentDirectional.bottomEnd,
-                          child: PlayerNextEpisodeCard(
-                            seconds: countdown,
-                            episode: next,
-                            playNode: _nextNode,
-                            onPlay: () => unawaited(s.playNextEpisode()),
-                            onCancel: s.cancelNextEpisode,
+                        if (countdown != null && next != null && !failed)
+                          Align(
+                            alignment: AlignmentDirectional.bottomEnd,
+                            child: PlayerNextEpisodeCard(
+                              seconds: countdown,
+                              episode: next,
+                              playNode: _nextNode,
+                              onPlay: () => unawaited(s.playNextEpisode()),
+                              onCancel: s.cancelNextEpisode,
+                            ),
                           ),
-                        ),
-                      if (resume != null && !failed)
-                        Center(
-                          child: PlayerResumePrompt(
-                            title: s.title,
-                            position: resume.position,
-                            resumeNode: _resumeNode,
-                            onResume: () =>
-                                unawaited(s.chooseResume(resume: true)),
-                            onStartOver: () =>
-                                unawaited(s.chooseResume(resume: false)),
+                        if (resume != null && !failed)
+                          Center(
+                            child: PlayerResumePrompt(
+                              title: s.title,
+                              position: resume.position,
+                              resumeNode: _resumeNode,
+                              onResume: () =>
+                                  unawaited(s.chooseResume(resume: true)),
+                              onStartOver: () =>
+                                  unawaited(s.chooseResume(resume: false)),
+                            ),
                           ),
-                        ),
-                      if (failed)
-                        Center(
-                          child: PlayerFailureCard(
-                            message: l10n.playerPlaybackFailed,
-                            details: s.error != null
-                                ? l10n.player_itemUnavailable
-                                : _redact(_controller.errorMessage ?? ''),
-                            retryNode: _retryNode,
-                            onRetry: () => unawaited(s.retry()),
-                            onTryOtherFormat: s.canTryOtherFormat
-                                ? () => unawaited(s.tryOtherFormat())
-                                : null,
-                            onCopyReport: () => unawaited(_copyReport()),
+                        if (failed)
+                          Center(
+                            child: PlayerFailureCard(
+                              message: l10n.playerPlaybackFailed,
+                              details: s.error != null
+                                  ? l10n.player_itemUnavailable
+                                  : _redact(_controller.errorMessage ?? ''),
+                              retryNode: _retryNode,
+                              onRetry: () => unawaited(s.retry()),
+                              onTryOtherFormat: s.canTryOtherFormat
+                                  ? () => unawaited(s.tryOtherFormat())
+                                  : null,
+                              onCopyReport: () => unawaited(_copyReport()),
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
-                ),
-                if (_panelVisible)
-                  Positioned.fill(
-                    child: ChannelPanel(
-                      key: _panel,
-                      sourceId: s.sourceId,
-                      list: _panelList(),
-                      playingKey: s.request.item.key,
-                      onTune: (source, entry) =>
-                          unawaited(_tuneFromPanel(source, entry)),
-                      onClose: _closePanel,
-                      onChannelMenu: (entry, favorite) =>
-                          unawaited(_panelChannelMenu(entry, favorite)),
-                      onActivity: _restartPanelTimer,
+                      ],
                     ),
                   ),
+                  if (_panelVisible)
+                    Positioned.fill(
+                      child: ChannelPanel(
+                        key: _panel,
+                        sourceId: s.sourceId,
+                        list: _panelList(),
+                        playingKey: s.request.item.key,
+                        onTune: (source, entry) =>
+                            unawaited(_tuneFromPanel(source, entry)),
+                        onClose: _closePanel,
+                        onChannelMenu: (entry, favorite) =>
+                            unawaited(_panelChannelMenu(entry, favorite)),
+                        onActivity: _restartPanelTimer,
+                      ),
+                    ),
+                ],
               ],
             ),
           ),
@@ -2320,10 +2401,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 // all of them show on TV and phones.
                 LayoutBuilder(
                   builder: (context, c) {
-                    final width = (c.maxWidth / count - 2 * Spacing.xs).clamp(
-                      OsdButton.minWidth,
-                      OsdButton.defaultWidth,
-                    );
+                    final width = (c.maxWidth / count - 2 * Spacing.xs)
+                        .floorToDouble()
+                        .clamp(OsdButton.minWidth, OsdButton.defaultWidth);
                     return SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(children: buttons(width)),

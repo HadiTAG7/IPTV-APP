@@ -1,10 +1,12 @@
-// Drift schema v2. Times are epoch seconds UTC; enums are stored by name.
+// Drift schema v3. Times are epoch seconds UTC; enums are stored by name.
 //
 // Catalog tables (categories, category_items, channels, movies, series,
 // episodes) carry `generation` and `firstGen` for the generation swap done by
 // `CatalogDao`. User data (favorites, channel lists, watch_progress,
 // channel_prefs, recent_channels, channel_epg_map) is keyed by stable item
-// keys, never by catalog row ids, and is never touched by a sync.
+// keys, never by catalog row ids, and is never touched by a sync, except
+// that a sync may re-link a list entry or favourite whose channel left the
+// catalog to the one channel that replaced it (see `ChannelBackups`).
 import 'package:drift/drift.dart';
 
 import '../../player/engine/player_engine.dart';
@@ -375,6 +377,28 @@ class ChannelListItems extends Table {
 
   @override
   Set<Column> get primaryKey => {listId, key};
+}
+
+/// Backup names of the live channels the user keeps (favourites and channel
+/// list entries), saved while the channel is still in the catalog. When a
+/// renewed subscription or a provider change gives a channel a new key, the
+/// entry is re-linked to the one channel with the same guide ID or name
+/// (`ChannelBackupsDao.repair`); an ambiguous one is left as it was.
+@DataClassName('ChannelBackupRecord')
+class ChannelBackups extends Table {
+  IntColumn get sourceId =>
+      integer().references(Sources, #id, onDelete: KeyAction.cascade)();
+  TextColumn get key => text()();
+  TextColumn get name => text()();
+  TextColumn get nameNorm => text()();
+  TextColumn get tvgId => text().nullable()();
+  IntColumn get savedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {sourceId, key};
+
+  @override
+  bool get withoutRowId => true;
 }
 
 @DataClassName('WatchProgressRecord')

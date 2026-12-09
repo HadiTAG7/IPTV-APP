@@ -185,14 +185,16 @@ void main() {
       await openOnTv(tester, rtl: rtl);
       // The active source's first action has the focus.
       expectFocus('source-${ids.home}-refresh');
+      // It expires in 3 days: Renew subscription comes before Edit.
+      await press(tester, toEnd);
+      expectFocus('source-${ids.home}-renew');
       await press(tester, toEnd);
       expectFocus('source-${ids.home}-edit');
       await press(tester, toEnd);
       expectFocus('source-${ids.home}-delete');
       await press(tester, toEnd);
       expectFocus('source-${ids.home}-delete');
-      await press(tester, toStart);
-      await press(tester, toStart);
+      await pressN(tester, toStart, 3);
       expectFocus('source-${ids.home}-refresh');
       // Up reaches Add source; Down walks the cards.
       await press(tester, LogicalKeyboardKey.arrowUp);

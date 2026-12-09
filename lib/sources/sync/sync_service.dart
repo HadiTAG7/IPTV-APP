@@ -236,9 +236,23 @@ Future<SyncProgress> runSyncPipeline(
 
   try {
     emit(p);
+    // Backup names of the kept channels while the catalog still has them,
+    // so entries whose channel gets a new key can be re-linked below.
+    try {
+      await db.channelBackupsDao.snapshot(id);
+    } on Object {
+      // Not fatal: the backups of the previous sync are still there.
+    }
     final info = await adapter.verify();
     check();
     await db.sourcesDao.updateAccount(id, info);
+    if (task.config.kind == SourceKind.xtream) {
+      await db.sourcesDao.savePanelTimezone(
+        id,
+        task.config.url,
+        info.serverTimezone,
+      );
+    }
     final blocked = accountError(info);
     if (blocked != null) throw blocked;
 
@@ -276,6 +290,17 @@ Future<SyncProgress> runSyncPipeline(
       await catalog.commitGeneration(id, gen!, kinds: families);
       gen = null;
       committed.addAll(families);
+      if (families.contains(ContentKind.live)) {
+        try {
+          final report = await db.channelBackupsDao.repair(id);
+          p = p.copyWith(
+            relinked: report.relinked,
+            unmatched: report.unmatched,
+          );
+        } on Object {
+          // The entries stay as they were; the next sync tries again.
+        }
+      }
       touched.clear();
       finished.clear();
     }

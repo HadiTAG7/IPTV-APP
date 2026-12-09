@@ -505,13 +505,20 @@ class EpgService {
         ),
     ];
     final range = windowAt(now, lite: flags.lite);
+    final catchupDays = config.kind == SourceKind.xtream
+        ? await _maxCatchupDays(sourceId)
+        : 0;
+    final catchupBack = catchupDays > 0 ? Duration(days: catchupDays) : back;
+    final windowStart = catchupBack > back
+        ? now.subtract(catchupBack)
+        : range.start;
     // Stored times plus a channel's shift must still cover the window end.
     final end = range.end.add(
       Duration(minutes: -math.min(0, await _minShiftMinutes(sourceId))),
     );
     final plan = _GuidePlan(
       now: now,
-      windowStart: range.start,
+      windowStart: windowStart,
       windowEnd: end,
       offsetMinutes: config.epgOffsetMin,
       total: guides.length,
@@ -586,7 +593,7 @@ class EpgService {
     await _epg.replaceChannelMap(sourceId, autoLinks);
     for (final row in await _epg.epgSources(sourceId)) {
       if (!importedGuides.contains(row.id)) {
-        await _epg.pruneGuide(row.id, range.start);
+        await _epg.pruneGuide(row.id, windowStart);
       }
     }
     var programmes = 0;
@@ -844,6 +851,19 @@ class EpgService {
               ..where(c.sourceId.equals(sourceId)))
             .getSingle();
     return math.max(row.read(min) ?? 0, -48 * 60);
+  }
+
+  /// Highest Xtream catch-up archive window (in days) among the source's
+  /// channels (0 if none), bounded to 7 days so guide storage stays lean.
+  Future<int> _maxCatchupDays(int sourceId) async {
+    final c = _db.channels;
+    final max = c.catchupDays.max();
+    final row =
+        await (_db.selectOnly(c)
+              ..addColumns([max])
+              ..where(c.sourceId.equals(sourceId) & c.catchupMode.equals('xc')))
+            .getSingle();
+    return (row.read(max) ?? 0).clamp(0, kMaxCatchupWindowDays);
   }
 
   /// Stored guide channels of [epgSourceId] in matching order.

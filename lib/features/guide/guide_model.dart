@@ -13,8 +13,11 @@ abstract final class GuideTimes {
   /// Width of the visible window.
   static const span = Duration(minutes: 150);
 
-  /// How far before now the grid can be browsed.
+  /// How far before now the grid can be browsed by default (without catch-up).
   static const past = Duration(hours: 1);
+
+  /// Maximum catch-up archive depth (in days) browsable in the grid.
+  static const maxCatchupPastDays = 7;
 
   /// How far after now the grid can be browsed (the guide keeps 3 days).
   static const ahead = Duration(days: 3);
@@ -128,11 +131,14 @@ int slotIndexAt(List<GuideSlot> slots, DateTime t) {
 /// The browsable time range at [now].
 @immutable
 class GuideWindow {
-  GuideWindow(this.now)
-    : minTime = floorToSlot(now.subtract(GuideTimes.past)),
+  GuideWindow(this.now, {this.past = GuideTimes.past})
+    : minTime = floorToSlot(now.subtract(past)),
       maxTime = now.add(GuideTimes.ahead);
 
   final DateTime now;
+
+  /// How far before [now] the window extends (widened for Xtream catch-up).
+  final Duration past;
 
   /// Earliest time shown (a slot boundary).
   final DateTime minTime;
@@ -153,10 +159,11 @@ class GuideWindow {
       buildSlots(programmes, minTime, maxTime);
 
   @override
-  bool operator ==(Object other) => other is GuideWindow && other.now == now;
+  bool operator ==(Object other) =>
+      other is GuideWindow && other.now == now && other.past == past;
 
   @override
-  int get hashCode => now.hashCode;
+  int get hashCode => Object.hash(now, past);
 }
 
 /// Focus position in the grid: a row, the time the focus is at (moving up
@@ -222,13 +229,17 @@ GuidePosition? moveSlot(
   List<GuideSlot> slots,
   GuideWindow window, {
   required bool forward,
+  DateTime? minTime,
 }) {
   if (slots.isEmpty) return null;
   final i = slotIndexAt(slots, p.anchor);
   final j = forward ? i + 1 : i - 1;
   if (j < 0 || j >= slots.length) return null;
   final target = slots[j];
-  if (!target.stop.isAfter(window.minTime) ||
+  final earliest = minTime == null
+      ? window.minTime
+      : _later(window.minTime, minTime);
+  if (!target.stop.isAfter(earliest) ||
       !target.start.isBefore(window.maxTime)) {
     return null;
   }

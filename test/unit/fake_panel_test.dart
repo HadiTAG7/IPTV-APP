@@ -814,6 +814,9 @@ void main() {
       panel.setChaos(FakeChaosMode.drop);
       expect((await _get(panel.liveUrl(1001, ext: 'm3u8'))).status, 200);
       expect((await _get('${panel.baseUrl}/hls/1001/0.ts')).status, 200);
+      // The client can receive the final bytes before the server closes
+      // its segment socket. Once it closes, no idle session may remain.
+      await panel.waitForStats((s) => s.openStreams == 0);
       expect(panel.stats.activeConnections, 0);
 
       panel.hlsSessionTimeout = const Duration(minutes: 1);

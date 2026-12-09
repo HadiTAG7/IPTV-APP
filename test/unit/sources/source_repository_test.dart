@@ -191,23 +191,24 @@ void main() {
           'http://127.0.0.1:9/one.ts\n',
         );
       final copy = await repo.importM3uFile(picked.path);
+      final imported = File(copy);
+      expect(imported.parent.uri, support.uri.resolve('sources/'));
       expect(
-        copy,
+        imported.uri.pathSegments.last,
         matches(
           RegExp(
-            '^${RegExp.escape(support.path)}/sources/'
-            r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-'
+            r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-'
             r'[0-9a-f]{12}\.m3u$',
           ),
         ),
       );
-      expect(File(copy).readAsStringSync(), picked.readAsStringSync());
+      expect(imported.readAsStringSync(), picked.readAsStringSync());
       final result = await repo.verify(
         SourceConfig(kind: SourceKind.m3uFile, url: copy),
       );
       expect(result, isA<VerifyOk>());
 
-      File(copy).writeAsStringSync('<html>nope</html>');
+      imported.writeAsStringSync('<html>nope</html>');
       error = await repo.verify(
         SourceConfig(kind: SourceKind.m3uFile, url: copy),
       ) as VerifyError;

@@ -19,6 +19,31 @@ import 'xtream_link.dart';
 
 export 'xtream_link.dart' show XtreamLink;
 
+/// Compares addresses during source matching. Keep case-sensitive paths, query credentials
+/// and non-default ports distinct. Stored addresses are always used as given.
+String normalizeSourceUrlForMatch(String url) {
+  final text = url.trim();
+  final uri = Uri.tryParse(text);
+  if (uri == null ||
+      !uri.hasAuthority ||
+      uri.host.isEmpty ||
+      (uri.scheme != 'http' && uri.scheme != 'https')) {
+    return url;
+  }
+
+  final path = uri
+      .normalizePath()
+      .path
+      .replaceAll(RegExp(r'/+'), '/')
+      .replaceFirst(RegExp(r'/$'), '');
+  // Uri.authority omits the original scheme's default port. Keep an
+  // explicit non-default :443 distinct from the ordinary HTTPS endpoint.
+  final scheme = uri.hasPort && uri.port == 443 ? 'http' : 'https';
+  final suffixAt = text.indexOf(RegExp(r'[?#]'));
+  final suffix = suffixAt < 0 ? '' : text.substring(suffixAt);
+  return '$scheme://${uri.authority}$path$suffix';
+}
+
 /// A saved source as listed in source management (credentials masked).
 typedef SourceView = SourceRow;
 
@@ -387,11 +412,21 @@ class SourceRepository {
   /// Deletes source [id] with its catalog, guide sources, favourites,
   /// progress, prefs and secrets (database cascades), and its imported
   /// playlist file.
-  Future<void> delete(int id) async {
+  Future<void> delete(int id) => deleteIf(id, () async => true);
+
+  /// Stops active imports before entering the transaction. A merge can then
+  /// verify both sources and copy their lists before the same transaction
+  /// deletes the redundant row.
+  Future<void> deleteIf(int id, Future<bool> Function() prepare) async {
     await beforeDelete?.call(id);
-    final row = await _sources.byId(id);
-    await _sources.deleteSource(id, secrets: _secrets);
-    if (row != null && row.kind == SourceKind.m3uFile) {
+    final row = await _db.transaction(() async {
+      final saved = await _sources.byId(id);
+      if (saved == null || !await prepare()) return null;
+      await _sources.deleteSource(id, secrets: _secrets);
+      return saved;
+    });
+    if (row == null) return;
+    if (row.kind == SourceKind.m3uFile) {
       await _deleteImportedFile(row.url);
     }
     _log.info('Source $id deleted');

@@ -78,6 +78,12 @@ final guideHasDataProvider = StreamProvider.autoDispose.family<bool, int>(
   (ref, sourceId) => ref.watch(databaseProvider).watchHasGuideData(sourceId),
 );
 
+/// Highest Xtream catch-up archive window (days, 0..7) among committed channels
+/// of [sourceId].
+final guideMaxCatchupDaysProvider = StreamProvider.autoDispose.family<int, int>(
+  (ref, sourceId) => ref.watch(databaseProvider).watchMaxCatchupDays(sourceId),
+);
+
 /// The filter in effect: the picked one while it still has channels to
 /// show (a category or list that still exists, favourites while there are
 /// any), else favourites when there are any, else all channels.

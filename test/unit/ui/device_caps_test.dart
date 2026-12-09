@@ -21,6 +21,8 @@ Map<Object?, Object?> _channelMap({
   'totalRamMb': totalRamMb,
   'isLowRamDevice': isLowRamDevice,
   'cpuCount': 4,
+  'avcDecoderInstances': 2,
+  'pictureInPicture': true,
   'hardware': hardware,
   'socManufacturer': socManufacturer,
   'supportedAbis': <Object?>['armeabi-v7a', 'armeabi'],
@@ -46,6 +48,8 @@ const _contractKeys = {
   'totalRamMb',
   'isLowRamDevice',
   'cpuCount',
+  'avcDecoderInstances',
+  'pictureInPicture',
   'hardware',
   'socManufacturer',
   'supportedAbis',
@@ -70,6 +74,8 @@ void main() {
       expect(caps.totalRamMb, 1843);
       expect(caps.isLowRamDevice, isFalse);
       expect(caps.cpuCount, 4);
+      expect(caps.avcDecoderInstances, 2);
+      expect(caps.pictureInPicture, isTrue);
       expect(caps.hardware, 'amlogic');
       expect(caps.socManufacturer, 'Amlogic');
       expect(caps.supportedAbis, ['armeabi-v7a', 'armeabi']);

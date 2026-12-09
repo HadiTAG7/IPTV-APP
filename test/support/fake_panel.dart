@@ -736,7 +736,7 @@ class FakePanel {
           _chaosTimer = null;
           _chaos = FakeChaosMode.off;
           _endHlsSessions();
-          for (final l in _leases.where((l) => l.isStream).toList()) {
+          for (final l in _leases.toList()) {
             l.close();
           }
         }
@@ -1715,6 +1715,10 @@ class _Lease {
   bool get isStream => _socket != null;
 
   void attach(Socket socket) {
+    if (closed) {
+      socket.destroy();
+      return;
+    }
     _socket = socket;
     socket.listen(
       (_) {},

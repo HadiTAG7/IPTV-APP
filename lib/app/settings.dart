@@ -72,6 +72,7 @@ class AppSettings {
     this.vodEngine = EngineSetting.auto,
     this.exoView = ExoViewType.auto,
     this.hwdec = true,
+    this.playLastChannelOnStart = false,
     this.preferredAudioLang = 'ar',
     this.preferredSubLang = 'ar',
     this.defaultAspect = AspectMode.fit,
@@ -94,6 +95,7 @@ class AppSettings {
       vodEngine: pick(EngineSetting.values, 'vodEngine', d.vodEngine),
       exoView: pick(ExoViewType.values, 'exoView', d.exoView),
       hwdec: _bool(json['hwdec']) ?? d.hwdec,
+      playLastChannelOnStart: _bool(json['playLastChannelOnStart']) ?? false,
       preferredAudioLang:
           _lang(json['preferredAudioLang']) ?? d.preferredAudioLang,
       preferredSubLang: _lang(json['preferredSubLang']) ?? d.preferredSubLang,
@@ -118,6 +120,8 @@ class AppSettings {
   /// Hardware decoding for mpv.
   final bool hwdec;
 
+  final bool playLastChannelOnStart;
+
   /// ISO 639-1 code, e.g. `ar`.
   final String preferredAudioLang;
   final String preferredSubLang;
@@ -134,6 +138,7 @@ class AppSettings {
     'vodEngine': vodEngine.name,
     'exoView': exoView.name,
     'hwdec': hwdec,
+    'playLastChannelOnStart': playLastChannelOnStart,
     'preferredAudioLang': preferredAudioLang,
     'preferredSubLang': preferredSubLang,
     'defaultAspect': defaultAspect.name,
@@ -148,6 +153,7 @@ class AppSettings {
     EngineSetting? vodEngine,
     ExoViewType? exoView,
     bool? hwdec,
+    bool? playLastChannelOnStart,
     String? preferredAudioLang,
     String? preferredSubLang,
     AspectMode? defaultAspect,
@@ -160,6 +166,8 @@ class AppSettings {
     vodEngine: vodEngine ?? this.vodEngine,
     exoView: exoView ?? this.exoView,
     hwdec: hwdec ?? this.hwdec,
+    playLastChannelOnStart:
+        playLastChannelOnStart ?? this.playLastChannelOnStart,
     preferredAudioLang: preferredAudioLang ?? this.preferredAudioLang,
     preferredSubLang: preferredSubLang ?? this.preferredSubLang,
     defaultAspect: defaultAspect ?? this.defaultAspect,
@@ -190,6 +198,7 @@ class AppSettings {
       other.vodEngine == vodEngine &&
       other.exoView == exoView &&
       other.hwdec == hwdec &&
+      other.playLastChannelOnStart == playLastChannelOnStart &&
       other.preferredAudioLang == preferredAudioLang &&
       other.preferredSubLang == preferredSubLang &&
       other.defaultAspect == defaultAspect &&
@@ -204,6 +213,7 @@ class AppSettings {
     vodEngine,
     exoView,
     hwdec,
+    playLastChannelOnStart,
     preferredAudioLang,
     preferredSubLang,
     defaultAspect,
@@ -299,6 +309,9 @@ class SettingsController extends Notifier<AppSettings> {
       update((s) => s.copyWith(exoView: v));
 
   Future<void> setHwdec(bool v) => update((s) => s.copyWith(hwdec: v));
+
+  Future<void> setPlayLastChannelOnStart(bool value) =>
+      update((s) => s.copyWith(playLastChannelOnStart: value));
 
   Future<void> setPreferredAudioLang(String v) =>
       update((s) => s.copyWith(preferredAudioLang: v));

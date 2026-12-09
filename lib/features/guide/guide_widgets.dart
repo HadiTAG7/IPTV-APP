@@ -8,6 +8,7 @@ import '../../theme/tokens.dart';
 import '../../tv/tv_focusable.dart';
 import '../../widgets/bidi_text.dart';
 import '../../widgets/states.dart';
+import 'guide_catchup.dart';
 import 'guide_data.dart';
 import 'guide_format.dart';
 
@@ -123,7 +124,8 @@ class GuideNoData extends StatelessWidget {
 }
 
 /// Shows a programme (or, with no [programme], the channel without
-/// programme info) with "Watch channel" and Close (focused).
+/// programme info) with optional catch-up playback, reminder toggle,
+/// "Watch channel" and Close.
 Future<void> showGuideProgrammeInfo(
   BuildContext context, {
   required ChannelRow channel,
@@ -131,65 +133,212 @@ Future<void> showGuideProgrammeInfo(
   required DateTime now,
   required DateFormat timeFormat,
   required VoidCallback onWatch,
+  CatchupStatus catchupStatus = CatchupStatus.unavailable,
+  int catchupDays = 0,
+  VoidCallback? onWatchCatchup,
+  bool? hasReminder,
+  Future<bool> Function()? onToggleReminder,
 }) {
   return showDialog<void>(
     context: context,
-    builder: (context) {
+    builder: (context) => _GuideProgrammeInfoDialog(
+      channel: channel,
+      programme: programme,
+      now: now,
+      timeFormat: timeFormat,
+      onWatch: onWatch,
+      catchupStatus: catchupStatus,
+      catchupDays: catchupDays,
+      onWatchCatchup: onWatchCatchup,
+      initialHasReminder: hasReminder,
+      onToggleReminder: onToggleReminder,
+    ),
+  );
+}
+
+class _GuideProgrammeInfoDialog extends StatefulWidget {
+  const _GuideProgrammeInfoDialog({
+    required this.channel,
+    required this.programme,
+    required this.now,
+    required this.timeFormat,
+    required this.onWatch,
+    required this.catchupStatus,
+    required this.catchupDays,
+    required this.onWatchCatchup,
+    required this.initialHasReminder,
+    required this.onToggleReminder,
+  });
+
+  final ChannelRow channel;
+  final EpgProgramme? programme;
+  final DateTime now;
+  final DateFormat timeFormat;
+  final VoidCallback onWatch;
+  final CatchupStatus catchupStatus;
+  final int catchupDays;
+  final VoidCallback? onWatchCatchup;
+  final bool? initialHasReminder;
+  final Future<bool> Function()? onToggleReminder;
+
+  @override
+  State<_GuideProgrammeInfoDialog> createState() =>
+      _GuideProgrammeInfoDialogState();
+}
+
+class _GuideProgrammeInfoDialogState extends State<_GuideProgrammeInfoDialog> {
+  late bool? _reminded = widget.initialHasReminder;
+  bool _toggling = false;
+
+  Future<void> _toggleReminder() async {
+    final toggle = widget.onToggleReminder;
+    if (toggle == null || _toggling) return;
+    setState(() => _toggling = true);
+    try {
+      final added = await toggle();
+      if (!mounted) return;
+      setState(() => _reminded = added);
       final l10n = AppLocalizations.of(context);
-      final theme = Theme.of(context).textTheme;
-      final locale = Localizations.localeOf(context).toLanguageTag();
-      final desc = programme?.desc ?? programme?.subTitle;
-      final number = channel.num;
-      return AlertDialog(
-        key: const ValueKey('guide-info'),
-        title: BidiText(
-          programme?.title ?? l10n.liveNoProgrammeInfo,
-          maxLines: 3,
-          style: theme.titleLarge,
-        ),
-        content: SizedBox(
-          width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              BidiText(
-                number == null ? channel.name : '$number  ${channel.name}',
-                style: theme.labelMedium,
-              ),
-              if (programme != null) ...[
-                const SizedBox(height: Spacing.xs),
-                Text(
-                  guideProgrammeTimes(l10n, locale, timeFormat, programme, now),
-                  style: theme.bodySmall,
-                ),
-              ],
-              if (desc != null && desc.isNotEmpty) ...[
-                const SizedBox(height: Spacing.md),
-                BidiText(desc, maxLines: 8, style: theme.bodyMedium),
-              ],
-            ],
+      final title = widget.programme?.title ?? widget.channel.name;
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              added ? l10n.guideReminderSet(title) : l10n.guideReminderRemoved,
+            ),
           ),
+        );
+    } finally {
+      if (mounted) setState(() => _toggling = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context).textTheme;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final programme = widget.programme;
+    final desc = programme?.desc ?? programme?.subTitle;
+    final number = widget.channel.num;
+    final canCatchup =
+        widget.catchupStatus == CatchupStatus.available &&
+        widget.onWatchCatchup != null;
+    final expiredCatchup =
+        widget.catchupStatus == CatchupStatus.expired && widget.catchupDays > 0;
+    final reminded = _reminded;
+
+    return AlertDialog(
+      key: const ValueKey('guide-info'),
+      title: BidiText(
+        programme?.title ?? l10n.liveNoProgrammeInfo,
+        maxLines: 3,
+        style: theme.titleLarge,
+      ),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BidiText(
+              number == null
+                  ? widget.channel.name
+                  : '$number  ${widget.channel.name}',
+              style: theme.labelMedium,
+            ),
+            if (programme != null) ...[
+              const SizedBox(height: Spacing.xs),
+              Text(
+                guideProgrammeTimes(
+                  l10n,
+                  locale,
+                  widget.timeFormat,
+                  programme,
+                  widget.now,
+                ),
+                style: theme.bodySmall,
+              ),
+            ],
+            if (expiredCatchup) ...[
+              const SizedBox(height: Spacing.sm),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.history,
+                    size: 16,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: Spacing.xs),
+                  Expanded(
+                    child: Text(
+                      l10n.guideCatchupExpired(widget.catchupDays),
+                      key: const ValueKey('guide-info-catchup-expired'),
+                      style: theme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (desc != null && desc.isNotEmpty) ...[
+              const SizedBox(height: Spacing.md),
+              BidiText(desc, maxLines: 8, style: theme.bodyMedium),
+            ],
+          ],
         ),
-        actions: [
+      ),
+      actions: [
+        if (reminded != null && widget.onToggleReminder != null)
+          TextButton.icon(
+            key: const ValueKey('guide-info-reminder'),
+            onPressed: _toggling ? null : _toggleReminder,
+            icon: Icon(
+              reminded
+                  ? Icons.notifications_off_outlined
+                  : Icons.notifications_active_outlined,
+              size: 18,
+            ),
+            label: Text(
+              reminded ? l10n.guideRemoveReminder : l10n.guideSetReminder,
+            ),
+          ),
+        TextButton(
+          key: const ValueKey('guide-info-watch'),
+          onPressed: () {
+            Navigator.of(context).pop();
+            widget.onWatch();
+          },
+          child: Text(l10n.guideWatchChannel),
+        ),
+        if (canCatchup) ...[
           TextButton(
-            key: const ValueKey('guide-info-watch'),
+            key: const ValueKey('guide-info-close'),
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l10n.commonClose),
+          ),
+          FilledButton.icon(
+            key: const ValueKey('guide-info-catchup'),
+            autofocus: true,
             onPressed: () {
               Navigator.of(context).pop();
-              onWatch();
+              widget.onWatchCatchup!();
             },
-            child: Text(l10n.guideWatchChannel),
+            icon: const Icon(Icons.replay, size: 18),
+            label: Text(l10n.guideWatchCatchup),
           ),
+        ] else
           FilledButton(
             key: const ValueKey('guide-info-close'),
             autofocus: true,
             onPressed: () => Navigator.of(context).pop(),
             child: Text(l10n.commonClose),
           ),
-        ],
-      );
-    },
-  );
+      ],
+    );
+  }
 }
 
 /// One choice of the filter picker.

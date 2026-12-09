@@ -1,4 +1,4 @@
-// The split screen (Windows and Linux): two or four live channels at once
+// The split screen: two live channels on Android TV, two or four on desktop
 // in tiles of the app's window, each through its own PlaybackController.
 import 'dart:async';
 
@@ -28,6 +28,7 @@ import '../engine/player_engine.dart';
 import '../player_providers.dart';
 import '../session/playback_controller.dart';
 import '../ui/channel_panel.dart';
+import '../ui/player_dialogs.dart';
 import '../ui/player_route.dart';
 import 'multiview_presets.dart';
 import 'multiview_tile.dart';
@@ -37,6 +38,8 @@ export 'multiview_presets.dart' show MultiViewLayout;
 
 /// Route name of the split screen.
 const kMultiViewRouteName = '/multiview';
+
+enum _TileAction { change, mute, remove }
 
 /// Opens the split screen on [navigator] with [first] in its first tile
 /// (the player hands its channel over), the window fullscreen when
@@ -66,7 +69,7 @@ Future<void> openMultiView(
 );
 
 /// Split screen: 2 (side by side) or 4 (two by two) live channels at once
-/// in the app's window (desktop only; the player's Split screen action, S).
+/// in the app's window (two only on Android TV).
 ///
 /// * Every tile ([MultiViewTile]) plays through a [PlaybackController] of
 ///   its own. Exactly one tile is active: it has the gold border, it is
@@ -221,8 +224,11 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
     final db = ref.read(databaseProvider);
     final played = ref.read(onChannelPlayedProvider);
     final log = ref.read(ringLogProvider);
+    final slotCount = _desktop
+        ? MultiViewLayout.four.count
+        : MultiViewLayout.two.count;
     _slots = [
-      for (var id = 0; id < MultiViewLayout.four.count; id++)
+      for (var id = 0; id < slotCount; id++)
         MultiViewTile(
           id: id,
           createController: () => _createController(id),
@@ -235,7 +241,14 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
         )..addListener(_onTileChanged),
     ];
     _configureTiles();
+    if (!_desktop) {
+      _barVisible = true;
+      _restartBarTimer();
+    }
     _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
+    // The player may have finished handing its stream over after Home.
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null) _onLifecycle(lifecycle);
     _onlineSub = ref.read(playerOnlineProvider)?.listen(_setOnline);
     if (widget.fullscreen) _setWindowFullscreen(true);
     final first = widget.first;
@@ -375,6 +388,50 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
       return;
     }
     _setActive(row * columns + column);
+  }
+
+  Future<void> _remoteOptions() async {
+    if (_dialogs > 0 || _closing) return;
+    final tile = _slots[_active];
+    if (tile.isEmpty) {
+      _openPicker(tile);
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final action = await _dialog(
+      () => showPlayerChoiceDialog<_TileAction>(
+        context,
+        title: tile.channel?.name ?? l10n.multiviewTile(_active + 1),
+        choices: [
+          PlayerChoice(
+            value: _TileAction.change,
+            label: l10n.multiviewChangeChannel,
+            icon: Icons.swap_horiz,
+          ),
+          PlayerChoice(
+            value: _TileAction.mute,
+            label: tile.userMuted ? l10n.viewerUnmute : l10n.viewerMute,
+            icon: Icons.volume_up,
+          ),
+          PlayerChoice(
+            value: _TileAction.remove,
+            label: l10n.multiviewRemoveChannel,
+            icon: Icons.close,
+          ),
+        ],
+      ),
+    );
+    if (!mounted || _closing) return;
+    switch (action) {
+      case _TileAction.change:
+        _openPicker(tile);
+      case _TileAction.mute:
+        _toggleMute(tile);
+      case _TileAction.remove:
+        _remove(tile);
+      case null:
+        break;
+    }
   }
 
   /// Double click and Enter: shows the tile alone, or the grid again.
@@ -670,7 +727,7 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
   /// channel. From a maximized tile in 4 it only shows the grid: no channel
   /// stops before it was seen, the next press goes to 2.
   void _toggleLayout() {
-    if (_closing) return;
+    if (!_desktop || _closing) return;
     if (_layout == MultiViewLayout.two) {
       setState(() {
         _layout = MultiViewLayout.four;
@@ -724,7 +781,7 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
   }
 
   Future<void> _saveLayout() async {
-    if (_dialogs > 0 || _restoring || _closing) return;
+    if (!_desktop || _dialogs > 0 || _restoring || _closing) return;
     final l10n = AppLocalizations.of(context);
     final layout = _layout;
     final active = _active;
@@ -766,7 +823,7 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
   }
 
   Future<void> _openLayouts() async {
-    if (_dialogs > 0 || _restoring || _closing) return;
+    if (!_desktop || _dialogs > 0 || _restoring || _closing) return;
     final preset = await _guardedDialog<MultiViewPreset>(
       (_) => _PresetListDialog(store: _presets, onMessage: _snack),
     );
@@ -1071,7 +1128,11 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
   void _focusAfterBuild(FocusNode node) {
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
-        if (!mounted || node.context == null) return;
+        if (!mounted ||
+            node.context == null ||
+            (_pickerTile != null && node == _rootNode)) {
+          return;
+        }
         if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
         node.requestFocus();
       })
@@ -1154,8 +1215,15 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
       if (down) _handleBack();
       return KeyEventResult.handled;
     }
+    if (!_desktop && (key == menuKey || direction == TraversalDirection.down)) {
+      if (down) unawaited(_remoteOptions());
+      return KeyEventResult.handled;
+    }
     if (direction != null) {
-      if (down) _moveActive(direction);
+      if (down) {
+        _moveActive(direction);
+        if (!_desktop) _onMouseMoved();
+      }
       return KeyEventResult.handled;
     }
     final tile = _slots[_active];
@@ -1274,7 +1342,24 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
                       pickerTile == null &&
                       !_closing &&
                       !_restoring)
-                    _bar(l10n),
+                    if (_desktop)
+                      _bar(l10n)
+                    else
+                      SafeArea(
+                        minimum: const EdgeInsets.all(Spacing.xl),
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: DecoratedBox(
+                            decoration: const BoxDecoration(
+                              color: Colors.black87,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(Spacing.sm),
+                              child: Text(l10n.multiviewRemoteHint),
+                            ),
+                          ),
+                        ),
+                      ),
                   if (pickerTile != null && pickerSource != null)
                     Positioned.fill(
                       child: _picker(l10n, pickerTile, pickerSource, sources),

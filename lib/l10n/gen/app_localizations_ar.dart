@@ -438,6 +438,81 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get guideYesterday => 'أمس';
+
+  @override
+  String get guideCatchup => 'إعادة المشاهدة';
+
+  @override
+  String get guideWatchCatchup => 'مشاهدة الإعادة';
+
+  @override
+  String guideCatchupExpired(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'خارج مدة الإعادة ($days يوم)',
+      many: 'خارج مدة الإعادة ($days يوماً)',
+      few: 'خارج مدة الإعادة ($days أيام)',
+      two: 'خارج مدة الإعادة (يومين)',
+      one: 'خارج مدة الإعادة (يوم واحد)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get guideSearch => 'بحث في الدليل';
+
+  @override
+  String get guideSearchHint => 'ابحث في البرامج بالعنوان أو الوصف';
+
+  @override
+  String guideSearchEmpty(String query) {
+    return 'لا توجد برامج تطابق «⁨$query⁩»';
+  }
+
+  @override
+  String get guideSearchUpcoming => 'قادم';
+
+  @override
+  String get guideSearchPast => 'سابق';
+
+  @override
+  String get guideReminders => 'التذكيرات';
+
+  @override
+  String guideRemindersCount(int count) {
+    return 'التذكيرات ($count)';
+  }
+
+  @override
+  String get guideSetReminder => 'تعيين تذكير';
+
+  @override
+  String get guideRemoveReminder => 'إزالة التذكير';
+
+  @override
+  String guideReminderSet(String title) {
+    return 'تم تعيين تذكير لـ «⁨$title⁩»';
+  }
+
+  @override
+  String get guideReminderRemoved => 'تمت إزالة التذكير';
+
+  @override
+  String get guideRemindersEmpty =>
+      'لا توجد تذكيرات بعد. اختر برنامجاً قادماً في الدليل لتعيين تذكير.';
+
+  @override
+  String get guideReminderDueTitle => 'البرنامج يبدأ الآن';
+
+  @override
+  String get guideReminderDismiss => 'تجاهل';
+
+  @override
+  String get guideReminderBadge => 'تذكير';
+
+  @override
   String get vodContinueWatching => 'متابعة المشاهدة';
 
   @override
@@ -630,6 +705,17 @@ class AppLocalizationsAr extends AppLocalizations {
       'اتصال الاشتراك مستخدم في نافذة منفصلة أخرى.';
 
   @override
+  String get playerPictureInPicture => 'صورة داخل صورة';
+
+  @override
+  String get playerPipUnavailable =>
+      'تعذّر فتح صورة داخل صورة. تحقّق من إذن صورة داخل صورة للتطبيق في إعدادات أندرويد.';
+
+  @override
+  String get multiviewRemoteHint =>
+      'اضغط يمينًا أو يسارًا لاختيار الشاشة وسماع صوتها، وموافق لفتحها، ولأسفل لعرض خيارات القناة.';
+
+  @override
   String get playerSplitScreen => 'تقسيم الشاشة';
 
   @override
@@ -790,6 +876,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsPlayer => 'المشغّل';
+
+  @override
+  String get settingsPlayLastChannelOnStart => 'تشغيل آخر قناة عند فتح التطبيق';
 
   @override
   String get settingsLiveEngine => 'مشغّل البث المباشر';
@@ -1086,6 +1175,104 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get sourcesNeverImported => 'لم يُستورد بعد';
+
+  @override
+  String get sourcesDuplicatesTitle => 'مصادر مكررة';
+
+  @override
+  String get sourcesDuplicatesBody =>
+      'الاشتراك نفسه محفوظ أكثر من مرة. ادمج النسخ للإبقاء على مصدر واحد بكل قوائمك ومفضلاتك.';
+
+  @override
+  String get sourcesMergeDuplicates => 'دمج المكرر';
+
+  @override
+  String get sourcesMergeTitle => 'دمج المصادر المكررة؟';
+
+  @override
+  String sourcesMergeKeep(String name) {
+    return 'الإبقاء على «⁨$name⁩»';
+  }
+
+  @override
+  String sourcesMergeRemove(String name) {
+    return 'دمج «⁨$name⁩» ثم حذفه';
+  }
+
+  @override
+  String get sourcesMergeExplain =>
+      'تنتقل القوائم والمفضلة وتقدّم المشاهدة والفئات المخفية إلى المصدر الباقي.';
+
+  @override
+  String get sourcesMergeSyncedNote =>
+      'ستُحذف النسخ المدموجة من أجهزتك الأخرى أيضاً.';
+
+  @override
+  String get sourcesMerge => 'دمج';
+
+  @override
+  String get sourcesMergeDone => 'تم دمج المكرر مع الاحتفاظ بقوائمك ومفضلاتك.';
+
+  @override
+  String get sourcesRenew => 'تجديد الاشتراك';
+
+  @override
+  String get sourcesRenewBody =>
+      'أدخل بيانات الدخول الجديدة من المزوّد. تبقى قوائمك ومفضلاتك، والقنوات التي تعود برقم جديد تُربط تلقائياً.';
+
+  @override
+  String get sourcesRenewEditLogin => 'تحديث بيانات الدخول';
+
+  @override
+  String get sourcesRenewMoveLists => 'نسخ قوائمي إلى مصدر آخر';
+
+  @override
+  String sourcesRenewMoveTitle(String name) {
+    return 'نسخ قوائم «⁨$name⁩» إلى:';
+  }
+
+  @override
+  String sourcesRenewMoveDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم نسخ القوائم. $count قناة بلا مطابقة بعد وتظهر غير متاحة.',
+      many: 'تم نسخ القوائم. $count قناة بلا مطابقة بعد وتظهر غير متاحة.',
+      few: 'تم نسخ القوائم. $count قنوات بلا مطابقة بعد وتظهر غير متاحة.',
+      two: 'تم نسخ القوائم. قناتان بلا مطابقة بعد وتظهران غير متاحتين.',
+      one: 'تم نسخ القوائم. قناة واحدة بلا مطابقة بعد وتظهر غير متاحة.',
+      zero: 'تم نسخ قوائم القنوات. يبقى سجل المشاهدة في المصدر الأصلي.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sourcesRelinked(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count قناة في قوائمك تغيّرت أرقامها وأُعيد ربطها.',
+      many: '$count قناة في قوائمك تغيّرت أرقامها وأُعيد ربطها.',
+      few: '$count قنوات في قوائمك تغيّرت أرقامها وأُعيد ربطها.',
+      two: 'قناتان في قوائمك تغيّر رقمهما وأُعيد ربطهما.',
+      one: 'قناة واحدة في قوائمك تغيّر رقمها وأُعيد ربطها.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sourcesUnmatched(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count قناة في قوائمك غير متوفرة حالياً.',
+      many: '$count قناة في قوائمك غير متوفرة حالياً.',
+      few: '$count قنوات في قوائمك غير متوفرة حالياً.',
+      two: 'قناتان في قوائمك غير متوفرتين حالياً.',
+      one: 'قناة واحدة في قوائمك غير متوفرة حالياً.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get lanNewCode => 'رمز جديد';

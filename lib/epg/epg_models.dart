@@ -1,5 +1,8 @@
 // Guide models produced by the XMLTV parser and Xtream short EPG.
 
+/// Maximum Xtream archive window retained and offered by the guide.
+const kMaxCatchupWindowDays = 7;
+
 /// Literal `\r\n`, `\n` and `\r` escapes (a backslash and a letter, not
 /// line breaks) that some guides leave in their text.
 final _escapedBreaks = RegExp(r'(?:\\r)?\\n|\\r');

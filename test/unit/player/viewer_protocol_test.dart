@@ -364,10 +364,8 @@ void main() {
           onMalformed: dropped.add,
         );
         final viewer = SocketViewerChannel(b, acceptFromViewer: false);
-        final atApp = <ViewerMessage>[];
-        final atViewer = <ViewerMessage>[];
-        app.messages.listen(atApp.add);
-        viewer.messages.listen(atViewer.add);
+        final atApp = StreamIterator(app.messages);
+        final atViewer = StreamIterator(viewer.messages);
 
         expect(app.send(_play()), isTrue);
         expect(viewer.send(const ReadyMessage()), isTrue);
@@ -377,17 +375,21 @@ void main() {
         viewer.send(const PlayingMessage());
         await viewer.flush();
         await app.flush();
-        await pumpEventQueue();
-
-        expect(atViewer.single, isA<PlayMessage>());
-        expect((atViewer.single as PlayMessage).stream.url, _url);
-        expect(atApp.map((m) => m.type), ['ready', 'playing']);
+        expect(await atViewer.moveNext(), isTrue);
+        expect(atViewer.current, isA<PlayMessage>());
+        expect((atViewer.current as PlayMessage).stream.url, _url);
+        expect(await atApp.moveNext(), isTrue);
+        expect(atApp.current, isA<ReadyMessage>());
+        expect(await atApp.moveNext(), isTrue);
+        expect(atApp.current, isA<PlayingMessage>());
         expect(dropped, hasLength(2));
         // The reason never carries the line (it may hold a URL).
         expect(dropped.join(), isNot(contains('Secret-Pass-9')));
 
         viewer.close();
         await app.done.timeout(const Duration(seconds: 5));
+        expect(await atViewer.moveNext(), isFalse);
+        expect(await atApp.moveNext(), isFalse);
         expect(app.isClosed, isTrue);
         expect(app.send(const CloseMessage()), isFalse);
         expect(viewer.send(const ReadyMessage()), isFalse);

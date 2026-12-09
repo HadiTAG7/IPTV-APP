@@ -12,13 +12,16 @@ import '../../epg/epg_models.dart';
 import '../../epg/epg_providers.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../player/ui/play_request.dart';
+import '../../sources/models.dart';
 import '../../theme/tokens.dart';
 import '../../tv/tv_focusable.dart';
 import '../../widgets/bidi_text.dart';
 import '../../widgets/channel_tile.dart';
 import '../../widgets/states.dart';
+import 'guide_catchup.dart';
 import 'guide_data.dart';
 import 'guide_format.dart';
+import 'guide_reminders.dart';
 import 'guide_widgets.dart';
 import 'providers.dart';
 
@@ -32,6 +35,7 @@ class GuidePhoneList extends ConsumerStatefulWidget {
     super.key,
     required this.sourceId,
     required this.filter,
+    this.sourceKind = SourceKind.m3uUrl,
     this.favoriteKeys = const [],
     this.listKeys = const [],
     this.catalogVersion = 0,
@@ -39,6 +43,7 @@ class GuidePhoneList extends ConsumerStatefulWidget {
 
   final int sourceId;
   final GuideFilter filter;
+  final SourceKind sourceKind;
   final List<String> favoriteKeys;
   final List<String> listKeys;
   final int catalogVersion;
@@ -170,6 +175,7 @@ class _GuidePhoneListState extends ConsumerState<GuidePhoneList> {
           settings: const RouteSettings(name: GuideSchedulePage.routeName),
           builder: (_) => GuideSchedulePage(
             sourceId: widget.sourceId,
+            sourceKind: widget.sourceKind,
             channel: channel,
             request: request,
           ),
@@ -238,6 +244,7 @@ class GuideSchedulePage extends ConsumerStatefulWidget {
   const GuideSchedulePage({
     super.key,
     required this.sourceId,
+    this.sourceKind = SourceKind.m3uUrl,
     required this.channel,
     required this.request,
   });
@@ -246,6 +253,7 @@ class GuideSchedulePage extends ConsumerStatefulWidget {
   static const rowExtent = 72.0;
 
   final int sourceId;
+  final SourceKind sourceKind;
   final ChannelRow channel;
 
   /// What playing the channel opens (zap list of the guide's channels).
@@ -322,14 +330,35 @@ class _GuideSchedulePageState extends ConsumerState<GuideSchedulePage> {
     unawaited(ref.read(guidePlayerProvider)(context, widget.request));
   }
 
+  void _playCatchup(EpgProgramme programme) {
+    if (!mounted) return;
+    final request = guideCatchupPlayRequest(
+      sourceId: widget.sourceId,
+      channel: widget.channel,
+      programme: programme,
+    );
+    unawaited(ref.read(guidePlayerProvider)(context, request));
+  }
+
   /// Plays the programme on air (at the time of the tap); shows the
-  /// details of any other.
+  /// details of any other (with catch-up or reminder actions when applicable).
   void _select(EpgProgramme p, DateFormat format) {
     final now = _clock.now();
     if (p.isOnAt(now)) {
       _play();
       return;
     }
+    final status = catchupStatusOf(
+      sourceKind: widget.sourceKind,
+      channel: widget.channel,
+      programme: p,
+      now: now,
+    );
+    final upcoming = p.start.isAfter(now);
+    final reminders = ref.read(guideRemindersProvider.notifier);
+    final hasReminder = upcoming
+        ? reminders.hasReminder(widget.sourceId, widget.channel.key, p.start)
+        : null;
     unawaited(
       showGuideProgrammeInfo(
         context,
@@ -338,16 +367,48 @@ class _GuideSchedulePageState extends ConsumerState<GuideSchedulePage> {
         now: now,
         timeFormat: format,
         onWatch: _play,
+        catchupStatus: status,
+        catchupDays: widget.channel.catchupDays,
+        onWatchCatchup: status == CatchupStatus.available
+            ? () => _playCatchup(p)
+            : null,
+        hasReminder: hasReminder,
+        onToggleReminder: upcoming
+            ? () => reminders.toggle(
+                GuideReminder.fromProgramme(
+                  sourceId: widget.sourceId,
+                  channel: widget.channel,
+                  programme: p,
+                ),
+              )
+            : null,
       ),
     );
+  }
+
+  void _pickDay(int day) {
+    if (day == _day) return;
+    _day = day;
+    unawaited(_load());
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
     final format = guideTimeFormat(context);
     final now = _clock.now();
     final programmes = _programmes;
+    final reminders = ref.watch(guideRemindersProvider);
+    final remindedStarts = {
+      for (final r in reminders)
+        if (r.sourceId == widget.sourceId && r.channelKey == widget.channel.key)
+          r.startUtc.millisecondsSinceEpoch ~/ 1000,
+    };
+    final pastDays =
+        channelSupportsXtreamCatchup(widget.sourceKind, widget.channel)
+        ? widget.channel.catchupDays.clamp(1, kMaxCatchupWindowDays)
+        : 0;
     final Widget body;
     if (_error != null) {
       body = ErrorView(onRetry: () => unawaited(_load()));
@@ -368,16 +429,77 @@ class _GuideSchedulePageState extends ConsumerState<GuideSchedulePage> {
     } else {
       final current = programmes.indexWhere((p) => p.isOnAt(now));
       body = ListView.builder(
+        key: ValueKey('guide-schedule-day-$_day'),
         controller: _scroll,
         itemExtent: GuideSchedulePage.rowExtent,
         itemCount: programmes.length,
-        itemBuilder: (context, i) => _ScheduleRow(
-          key: ValueKey('guide-schedule-$i'),
-          programme: programmes[i],
-          now: now,
-          format: format,
-          autofocus: current < 0 ? i == 0 : i == current,
-          onSelect: () => _select(programmes[i], format),
+        itemBuilder: (context, i) {
+          final p = programmes[i];
+          final canCatchup = canPlayCatchup(
+            sourceKind: widget.sourceKind,
+            channel: widget.channel,
+            programme: p,
+            now: now,
+          );
+          final reminded = remindedStarts.contains(
+            p.start.toUtc().millisecondsSinceEpoch ~/ 1000,
+          );
+          return _ScheduleRow(
+            key: ValueKey('guide-schedule-$i'),
+            programme: p,
+            now: now,
+            format: format,
+            canCatchup: canCatchup,
+            reminded: reminded,
+            autofocus: current < 0 ? i == 0 : i == current,
+            onSelect: () => _select(p, format),
+          );
+        },
+      );
+    }
+    final Widget dayPicker;
+    if (pastDays == 0) {
+      dayPicker = Padding(
+        padding: const EdgeInsets.all(Spacing.md),
+        child: SegmentedButton<int>(
+          key: const ValueKey('guide-day-picker'),
+          showSelectedIcon: false,
+          segments: [
+            ButtonSegment(value: 0, label: Text(l10n.guideToday)),
+            ButtonSegment(value: 1, label: Text(l10n.guideTomorrow)),
+          ],
+          selected: {_day},
+          onSelectionChanged: (s) => _pickDay(s.first),
+        ),
+      );
+    } else {
+      final days = [for (var d = -pastDays; d <= 1; d++) d];
+      dayPicker = SizedBox(
+        key: const ValueKey('guide-day-picker'),
+        height: 52,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(
+            horizontal: Spacing.md,
+            vertical: Spacing.sm,
+          ),
+          itemCount: days.length,
+          separatorBuilder: (_, _) => const SizedBox(width: Spacing.sm),
+          itemBuilder: (context, i) {
+            final d = days[i];
+            final label = guideDayLabel(
+              l10n,
+              locale,
+              localDayOf(now, offset: d).start,
+              now,
+            );
+            return ChoiceChip(
+              key: ValueKey('guide-day-$d'),
+              label: Text(label),
+              selected: d == _day,
+              onSelected: (_) => _pickDay(d),
+            );
+          },
         ),
       );
     }
@@ -398,23 +520,7 @@ class _GuideSchedulePageState extends ConsumerState<GuideSchedulePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.all(Spacing.md),
-              child: SegmentedButton<int>(
-                key: const ValueKey('guide-day-picker'),
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(value: 0, label: Text(l10n.guideToday)),
-                  ButtonSegment(value: 1, label: Text(l10n.guideTomorrow)),
-                ],
-                selected: {_day},
-                onSelectionChanged: (s) {
-                  if (s.first == _day) return;
-                  _day = s.first;
-                  unawaited(_load());
-                },
-              ),
-            ),
+            dayPicker,
             Expanded(child: body),
           ],
         ),
@@ -429,6 +535,8 @@ class _ScheduleRow extends StatelessWidget {
     required this.programme,
     required this.now,
     required this.format,
+    required this.canCatchup,
+    required this.reminded,
     required this.autofocus,
     required this.onSelect,
   });
@@ -436,6 +544,8 @@ class _ScheduleRow extends StatelessWidget {
   final EpgProgramme programme;
   final DateTime now;
   final DateFormat format;
+  final bool canCatchup;
+  final bool reminded;
   final bool autofocus;
   final VoidCallback onSelect;
 
@@ -478,7 +588,7 @@ class _ScheduleRow extends StatelessWidget {
                   format.format(programme.start.toLocal()),
                   maxLines: 1,
                   style: theme.labelLarge?.copyWith(
-                    color: past ? AppColors.textDisabled : null,
+                    color: past && !canCatchup ? AppColors.textDisabled : null,
                   ),
                 ),
               ),
@@ -491,7 +601,9 @@ class _ScheduleRow extends StatelessWidget {
                     BidiText(
                       programme.title,
                       style: theme.titleMedium?.copyWith(
-                        color: past ? AppColors.textSecondary : null,
+                        color: past && !canCatchup
+                            ? AppColors.textSecondary
+                            : null,
                       ),
                     ),
                     if (onAir) ...[
@@ -514,6 +626,30 @@ class _ScheduleRow extends StatelessWidget {
                 const Padding(
                   padding: EdgeInsetsDirectional.only(start: Spacing.sm),
                   child: Icon(Icons.play_circle_outline, size: 22),
+                )
+              else if (canCatchup)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: Spacing.sm),
+                  child: Tooltip(
+                    message: l10n.guideCatchup,
+                    child: const Icon(
+                      Icons.replay,
+                      size: 20,
+                      color: AppColors.accent,
+                    ),
+                  ),
+                )
+              else if (reminded)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: Spacing.sm),
+                  child: Tooltip(
+                    message: l10n.guideReminderBadge,
+                    child: const Icon(
+                      Icons.notifications_active,
+                      size: 20,
+                      color: AppColors.accent,
+                    ),
+                  ),
                 ),
             ],
           ),

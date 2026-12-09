@@ -34,6 +34,8 @@ class SyncProgress {
     this.movies = 0,
     this.series = 0,
     this.episodes = 0,
+    this.relinked = 0,
+    this.unmatched = 0,
     this.error,
   });
 
@@ -46,6 +48,15 @@ class SyncProgress {
 
   /// Episodes stored during the sync (M3U; Xtream loads them per series).
   final int episodes;
+
+  /// Favourites and channel list entries whose channel got a new key (a
+  /// renewed subscription, a new server) and were re-linked to it after the
+  /// live channels were saved.
+  final int relinked;
+
+  /// Favourites and channel list entries whose channel is still missing
+  /// after the live channels were saved (kept, shown as unavailable).
+  final int unmatched;
 
   /// Why the sync failed ([SyncPhase.failed] only).
   final VerifyError? error;
@@ -65,6 +76,8 @@ class SyncProgress {
     int? movies,
     int? series,
     int? episodes,
+    int? relinked,
+    int? unmatched,
     VerifyError? error,
   }) => SyncProgress(
     sourceId: sourceId,
@@ -74,6 +87,8 @@ class SyncProgress {
     movies: movies ?? this.movies,
     series: series ?? this.series,
     episodes: episodes ?? this.episodes,
+    relinked: relinked ?? this.relinked,
+    unmatched: unmatched ?? this.unmatched,
     error: error ?? this.error,
   );
 
@@ -87,6 +102,8 @@ class SyncProgress {
       other.movies == movies &&
       other.series == series &&
       other.episodes == episodes &&
+      other.relinked == relinked &&
+      other.unmatched == unmatched &&
       other.error == error;
 
   @override
@@ -98,6 +115,8 @@ class SyncProgress {
     movies,
     series,
     episodes,
+    relinked,
+    unmatched,
     error,
   );
 
@@ -105,6 +124,7 @@ class SyncProgress {
   String toString() =>
       'SyncProgress(#$sourceId ${phase.name}: $channels channels, '
       '$movies movies, $series series, $episodes episodes'
+      '${relinked == 0 && unmatched == 0 ? '' : ', relinked $relinked, unmatched $unmatched'}'
       '${error == null ? '' : ', $error'})';
 }
 
