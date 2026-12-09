@@ -1669,4 +1669,140 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get guideWatchChannel => 'مشاهدة القناة';
+
+  @override
+  String get guideFilterLists => 'قوائمي';
+
+  @override
+  String settingsExoViewAuto(String view) {
+    return 'تلقائي ($view)';
+  }
+
+  @override
+  String get playerVideoOutput => 'إخراج الصورة';
+
+  @override
+  String playerVideoOutputSwitched(String view) {
+    return 'إخراج الصورة: $view';
+  }
+
+  @override
+  String get playerVideoOutputKeepTitle => 'هل تحفظ طريقة إخراج الصورة؟';
+
+  @override
+  String playerVideoOutputKeepBody(String view, int seconds) {
+    return 'تم التبديل إلى $view. سيعود للوضع السابق خلال $seconds ثانية إذا لم تتحسّن الألوان أو الصورة.';
+  }
+
+  @override
+  String get playerVideoOutputKeep => 'حفظ';
+
+  @override
+  String get playerVideoOutputRevert => 'رجوع';
+
+  @override
+  String get player_statsHdrDisplay => 'شاشة HDR';
+
+  @override
+  String get playerSleepTimer => 'مؤقّت النوم';
+
+  @override
+  String get playerSleepOff => 'إيقاف';
+
+  @override
+  String playerSleepMinutes(int minutes) {
+    return '$minutes دقيقة';
+  }
+
+  @override
+  String get playerSleepEndOfProgramme => 'نهاية البرنامج الحالي';
+
+  @override
+  String playerSleepSet(int minutes) {
+    return 'تم ضبط مؤقّت النوم على $minutes دقيقة';
+  }
+
+  @override
+  String get playerSleepSetProgramme =>
+      'سيتوقف التشغيل عند نهاية البرنامج الحالي';
+
+  @override
+  String get playerSleepCancelled => 'تم إيقاف مؤقّت النوم';
+
+  @override
+  String get playerSleepStillWatchingTitle => 'هل ما زلت تشاهد؟';
+
+  @override
+  String playerSleepStillWatchingBody(int seconds) {
+    return 'سيتوقف التشغيل خلال $seconds ثانية.';
+  }
+
+  @override
+  String get playerSleepKeepWatching => 'متابعة المشاهدة';
+
+  @override
+  String get playerSleepStopNow => 'إيقاف الآن';
+
+  @override
+  String get playerSpeed => 'السرعة';
+
+  @override
+  String get playerSpeedNormal => 'عادي (1x)';
+
+  @override
+  String get multiviewSaveLayout => 'حفظ التوزيع';
+
+  @override
+  String get multiviewOpenLayout => 'التوزيعات المحفوظة';
+
+  @override
+  String get multiviewSaveLayoutTitle => 'حفظ توزيع المشاهدة المتعددة';
+
+  @override
+  String get multiviewLayoutNameHint => 'اسم التوزيع';
+
+  @override
+  String get multiviewLayoutSaved => 'تم حفظ التوزيع';
+
+  @override
+  String get multiviewLayoutDeleted => 'تم حذف التوزيع';
+
+  @override
+  String get multiviewNoSavedLayouts => 'لا توجد توزيعات محفوظة بعد.';
+
+  @override
+  String multiviewLayoutChannelCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count قناة',
+      many: '$count قناة',
+      few: '$count قنوات',
+      two: 'قناتان',
+      one: 'قناة واحدة',
+      zero: 'لا توجد قنوات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String multiviewLayoutMissingChannels(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count قناة لم تعد متوفرة',
+      many: '$count قناة لم تعد متوفرة',
+      few: '$count قنوات لم تعد متوفرة',
+      two: 'قناتان لم تعودا متوفرتين',
+      one: 'قناة واحدة لم تعد متوفرة',
+      zero: 'كل القنوات متوفرة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get multiviewDeleteLayout => 'حذف التوزيع';
+
+  @override
+  String get multiviewLayoutEmpty => 'أضف قناة واحدة على الأقل قبل الحفظ.';
 }

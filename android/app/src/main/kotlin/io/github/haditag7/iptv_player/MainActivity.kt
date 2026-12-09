@@ -9,6 +9,7 @@ import android.media.MediaCodecList
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.Display
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -61,8 +62,36 @@ class MainActivity : FlutterActivity() {
             "sdkInt" to safe(0) { Build.VERSION.SDK_INT },
             "model" to safe("") { Build.MODEL ?: "" },
             "manufacturer" to safe("") { Build.MANUFACTURER ?: "" },
+            "hdrTypes" to readHdrTypes(),
         )
     }
+
+    /**
+     * HDR formats the current display can show, as stable names
+     * (`dolbyVision`, `hdr10`, `hlg`, `hdr10Plus`); empty when unknown.
+     */
+    private fun readHdrTypes(): List<String> =
+        safe(emptyList()) {
+            val current: Display? =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    this.display
+                } else {
+                    @Suppress("DEPRECATION")
+                    windowManager.defaultDisplay
+                }
+            @Suppress("DEPRECATION")
+            val types = current?.hdrCapabilities?.supportedHdrTypes ?: IntArray(0)
+            types.map(::hdrTypeName).filterNotNull().distinct()
+        }
+
+    private fun hdrTypeName(type: Int): String? =
+        when (type) {
+            Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION -> "dolbyVision"
+            Display.HdrCapabilities.HDR_TYPE_HDR10 -> "hdr10"
+            Display.HdrCapabilities.HDR_TYPE_HLG -> "hlg"
+            HDR_TYPE_HDR10_PLUS -> "hdr10Plus"
+            else -> null
+        }
 
     /** Whether a non-encoder codec claims each MIME type in [DECODER_MIMES]. */
     private fun readDecoders(): Map<String, Boolean> {
@@ -87,6 +116,9 @@ class MainActivity : FlutterActivity() {
     private companion object {
         const val CHANNEL = "app/device"
         const val FEATURE_FIRE_TV = "amazon.hardware.fire_tv"
+
+        /** `Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS` (API 29), inlined for API 24. */
+        const val HDR_TYPE_HDR10_PLUS = 4
         val DECODER_MIMES =
             listOf(
                 "audio/ac3",

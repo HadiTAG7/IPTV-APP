@@ -139,6 +139,7 @@ class MpvCore {
         'sid': 'auto',
         'volume': '100',
         'mute': 'no',
+        'speed': '1',
       });
       if (_hardwareDecoding != hardwareDecoding) {
         properties['hwdec'] = hardwareDecoding ? 'auto-safe' : 'no';
@@ -574,6 +575,17 @@ class MpvEngine implements PlayerEngine {
       await native.setProperty('mute', muted ? 'yes' : 'no');
     } catch (_) {
       // Player torn down.
+    }
+  }
+
+  @override
+  Future<void> setSpeed(double speed) async {
+    if (_disposed) return;
+    _leaseProperties = {..._leaseProperties}..remove('speed');
+    try {
+      await _player.setRate(speed.clamp(0.25, 4.0));
+    } catch (_) {
+      // Player torn down, or a platform player without rate.
     }
   }
 

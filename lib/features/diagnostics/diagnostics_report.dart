@@ -126,13 +126,16 @@ String _summaryBody(DiagnosticsSnapshot s) {
     ..writeln(
       'ABIs: ${c.supportedAbis.isEmpty ? '-' : c.supportedAbis.join(', ')}',
     )
+    ..writeln('HDR display: ${c.hdrDisplay ? c.hdrTypes.join(', ') : 'no'}')
     ..writeln(
       'Decoders: ${[for (final k in DeviceCaps.decoderKeys) '$k ${c.hasDecoder(k) ? 'yes' : 'no'}'].join(', ')}',
     );
   final st = s.settings;
   b.writeln(
     'Settings: live ${st.liveEngine.name}, vod ${st.vodEngine.name}, '
-    'exo ${st.exoView.name}, hwdec ${st.hwdec}, audio ${st.preferredAudioLang}, '
+    'exo ${st.exoView.name}'
+    '${st.exoView == ExoViewType.auto ? ' (${effectiveExoView(c, st).name})' : ''}'
+    ', hwdec ${st.hwdec}, audio ${st.preferredAudioLang}, '
     'subs ${st.preferredSubLang}, aspect ${st.defaultAspect.name}, '
     'device ${st.formFactor.name}, lite ${st.lite.name}',
   );

@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 ///
 /// Map keys (the channel contract): `uiModeTv`, `leanback`, `fireTv`, `touch`,
 /// `totalRamMb`, `isLowRamDevice`, `cpuCount`, `hardware`, `socManufacturer`,
-/// `supportedAbis`, `decoders`, `sdkInt`, `model`, `manufacturer`.
+/// `supportedAbis`, `decoders`, `sdkInt`, `model`, `manufacturer`, `hdrTypes`.
 /// [toMap] also writes `platform`, which [fromMap] reads when present.
 @immutable
 class DeviceCaps {
@@ -26,6 +26,7 @@ class DeviceCaps {
     this.sdkInt = 0,
     this.model = '',
     this.manufacturer = '',
+    this.hdrTypes = const [],
   });
 
   /// Defaults for platforms without the device channel (Windows, Linux...).
@@ -43,7 +44,8 @@ class DeviceCaps {
       decoders = const {},
       sdkInt = 0,
       model = '',
-      manufacturer = '';
+      manufacturer = '',
+      hdrTypes = const [];
 
   /// Builds caps from the channel map, tolerating missing or mistyped keys.
   factory DeviceCaps.fromMap(Map<Object?, Object?> map) {
@@ -68,6 +70,7 @@ class DeviceCaps {
       sdkInt: _int(map['sdkInt']),
       model: _string(map['model']) ?? '',
       manufacturer: _string(map['manufacturer']) ?? '',
+      hdrTypes: _stringList(map['hdrTypes']).toSet().toList(growable: false),
     );
   }
 
@@ -139,6 +142,13 @@ class DeviceCaps {
   final String model;
   final String manufacturer;
 
+  /// HDR formats the display reports (`dolbyVision`, `hdr10`, `hlg`,
+  /// `hdr10Plus`), from `Display.HdrCapabilities`; empty when unknown or SDR.
+  final List<String> hdrTypes;
+
+  /// The display reports at least one HDR format.
+  bool get hdrDisplay => hdrTypes.isNotEmpty;
+
   bool get isAndroid => platform == TargetPlatform.android;
 
   bool get isDesktop =>
@@ -181,6 +191,7 @@ class DeviceCaps {
     'sdkInt': sdkInt,
     'model': model,
     'manufacturer': manufacturer,
+    'hdrTypes': List<String>.of(hdrTypes),
   };
 
   @override
@@ -200,7 +211,8 @@ class DeviceCaps {
       mapEquals(other.decoders, decoders) &&
       other.sdkInt == sdkInt &&
       other.model == model &&
-      other.manufacturer == manufacturer;
+      other.manufacturer == manufacturer &&
+      listEquals(other.hdrTypes, hdrTypes);
 
   @override
   int get hashCode => Object.hash(
@@ -218,6 +230,7 @@ class DeviceCaps {
     sdkInt,
     model,
     manufacturer,
+    Object.hashAll(hdrTypes),
   );
 
   @override

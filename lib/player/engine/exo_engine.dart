@@ -122,14 +122,20 @@ class ExoEngine implements PlayerEngine {
   /// before `initialize()` completes clears it.
   bool _playWhenReady = true;
 
-  /// [setVolume] and [setMuted]; every new controller starts at full.
+  /// [setVolume], [setMuted] and [setSpeed]; every new controller starts at
+  /// full volume, unmuted and 1x speed.
   double _volume = 1;
   bool _muted = false;
+  double _speed = 1;
 
   /// Live or unknown length: the position comes from [_poll].
   Duration? _rawPosition;
   Timer? _poll;
   int _endedPolls = 0;
+
+  /// In-flight native controller disposal, awaited by [dispose] so a slow
+  /// release never overlaps with a replacement engine on one-connection plans.
+  Future<void>? _pendingRelease;
 
   @override
   EngineKind get kind => EngineKind.exo;
@@ -206,6 +212,7 @@ class ExoEngine implements PlayerEngine {
         await c.seekTo(startAt);
       }
       if (_volume != 1 || _muted) await _applyVolume();
+      if (!request.isLive && _speed != 1) await _applySpeed();
       if (gen != _generation || !_playWhenReady) return;
       await _resume(c);
     } catch (e) {
@@ -327,18 +334,33 @@ class ExoEngine implements PlayerEngine {
     _rawPosition = null;
     _endedPolls = 0;
     final c = _controller.value;
-    if (c == null) return;
+    if (c == null) {
+      await _pendingRelease;
+      return;
+    }
     _controller.value = null;
     c.removeListener(_onValue);
+    final release = () async {
+      try {
+        if (c.value.isInitialized) await c.pause();
+      } catch (_) {
+        // Already broken; dispose below still frees the player.
+      }
+      try {
+        await c.dispose();
+      } catch (_) {
+        // Disposing a failed controller can throw on some platforms.
+      }
+    }();
+    final previous = _pendingRelease;
+    final combined = previous == null
+        ? release
+        : Future.wait<void>([previous, release]).then((_) {});
+    _pendingRelease = combined;
     try {
-      if (c.value.isInitialized) await c.pause();
-    } catch (_) {
-      // Already broken; dispose below still frees the player.
-    }
-    try {
-      await c.dispose();
-    } catch (_) {
-      // Disposing a failed controller can throw on some platforms.
+      await combined;
+    } finally {
+      if (identical(_pendingRelease, combined)) _pendingRelease = null;
     }
   }
 
@@ -413,6 +435,24 @@ class ExoEngine implements PlayerEngine {
   Future<void> setMuted(bool muted) async {
     _muted = muted;
     await _applyVolume();
+  }
+
+  @override
+  Future<void> setSpeed(double speed) async {
+    _speed = speed.clamp(0.25, 4.0);
+    await _applySpeed();
+  }
+
+  Future<void> _applySpeed() async {
+    final c = _controller.value;
+    if (c == null || !c.value.isInitialized || (_request?.isLive ?? false)) {
+      return;
+    }
+    try {
+      await c.setPlaybackSpeed(_speed);
+    } catch (_) {
+      // Controller disposed or unsupported speed.
+    }
   }
 
   /// ExoPlayer keeps its own buffer sizes.

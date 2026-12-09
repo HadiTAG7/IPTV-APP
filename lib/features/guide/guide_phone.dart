@@ -33,12 +33,14 @@ class GuidePhoneList extends ConsumerStatefulWidget {
     required this.sourceId,
     required this.filter,
     this.favoriteKeys = const [],
+    this.listKeys = const [],
     this.catalogVersion = 0,
   });
 
   final int sourceId;
   final GuideFilter filter;
   final List<String> favoriteKeys;
+  final List<String> listKeys;
   final int catalogVersion;
 
   static const rowExtent = TvLayout.channelExtentPhone;
@@ -71,8 +73,11 @@ class _GuidePhoneListState extends ConsumerState<GuidePhoneList> {
     super.didUpdateWidget(oldWidget);
     final old = oldWidget;
     final favorites = widget.filter.kind == GuideFilterKind.favorites;
+    final customList = widget.filter.kind == GuideFilterKind.list;
     // Reloaded in place, so a focused grid stays mounted.
     if (favorites && !listEquals(old.favoriteKeys, widget.favoriteKeys)) {
+      unawaited(_pager.reload());
+    } else if (customList && !listEquals(old.listKeys, widget.listKeys)) {
       unawaited(_pager.reload());
     } else if (old.catalogVersion != widget.catalogVersion) {
       unawaited(_pager.reload());
@@ -94,6 +99,7 @@ class _GuidePhoneListState extends ConsumerState<GuidePhoneList> {
       widget.sourceId,
       widget.filter,
       favoriteKeys: () => widget.favoriteKeys,
+      listKeys: () => widget.listKeys,
       window: _visibleRows,
     )..addListener(_onPager);
     unawaited(pager.init());
@@ -156,6 +162,7 @@ class _GuidePhoneListState extends ConsumerState<GuidePhoneList> {
       channel: channel,
       filter: widget.filter,
       favoriteKeys: widget.favoriteKeys,
+      listKeys: widget.listKeys,
     );
     unawaited(
       Navigator.of(context).push<void>(

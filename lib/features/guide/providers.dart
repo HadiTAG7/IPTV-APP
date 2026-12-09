@@ -56,25 +56,45 @@ final guideFavoriteKeysProvider = StreamProvider.autoDispose
           .watchAvailableFavoriteChannelKeys(sourceId),
     );
 
+/// User channel lists of a source in list order, counting only channels
+/// currently available in the committed catalog.
+final guideChannelListsProvider = StreamProvider.autoDispose
+    .family<List<ChannelListRow>, int>(
+      (ref, sourceId) =>
+          ref.watch(databaseProvider).watchAvailableChannelLists(sourceId),
+    );
+
+/// Available channel keys of a user channel list in list order: what the
+/// guide lists and zaps through for [GuideFilter.list].
+final guideListKeysProvider = StreamProvider.autoDispose
+    .family<List<String>, (int, int)>(
+      (ref, arg) => ref
+          .watch(databaseProvider)
+          .watchAvailableListChannelKeys(arg.$1, arg.$2),
+    );
+
 /// Whether the source has any guide data to show.
 final guideHasDataProvider = StreamProvider.autoDispose.family<bool, int>(
   (ref, sourceId) => ref.watch(databaseProvider).watchHasGuideData(sourceId),
 );
 
 /// The filter in effect: the picked one while it still has channels to
-/// show (a category that still exists, favourites while there are any),
-/// else favourites when there are any, else all channels.
+/// show (a category or list that still exists, favourites while there are
+/// any), else favourites when there are any, else all channels.
 GuideFilter effectiveGuideFilter(
   GuideFilter? picked,
   List<String> favoriteKeys,
-  List<CategoryRow>? categories,
-) {
+  List<CategoryRow>? categories, {
+  List<ChannelListRow>? lists,
+}) {
   final fallback = favoriteKeys.isEmpty
       ? GuideFilter.all
       : GuideFilter.favorites;
   if (picked == null) return fallback;
   final gone = switch (picked.kind) {
     GuideFilterKind.favorites => favoriteKeys.isEmpty,
+    GuideFilterKind.list =>
+      lists != null && !lists.any((l) => l.id == picked.listId && l.count > 0),
     GuideFilterKind.category =>
       categories != null && !categories.any((c) => c.key == picked.categoryKey),
     GuideFilterKind.all => false,
@@ -83,13 +103,14 @@ GuideFilter effectiveGuideFilter(
 }
 
 /// What the player zaps through when started from the guide with [filter]:
-/// the same channels in the same order. For favourites, [favoriteKeys] is
-/// the whole list ([guideFavoriteKeysProvider]), not just the rows loaded.
+/// the same channels in the same order. For favourites or a user list,
+/// [favoriteKeys] / [listKeys] is the whole list, not just the rows loaded.
 PlayRequest guidePlayRequest({
   required int sourceId,
   required ChannelRow channel,
   required GuideFilter filter,
   List<String> favoriteKeys = const [],
+  List<String> listKeys = const [],
 }) => PlayRequest(
   sourceId: sourceId,
   item: channel.toPlayable(),
@@ -97,11 +118,14 @@ PlayRequest guidePlayRequest({
   categoryKey: filter.kind == GuideFilterKind.category
       ? filter.categoryKey
       : null,
-  zapKeys: filter.kind == GuideFilterKind.favorites
-      ? List.unmodifiable(favoriteKeys)
-      : null,
+  zapKeys: switch (filter.kind) {
+    GuideFilterKind.favorites => List.unmodifiable(favoriteKeys),
+    GuideFilterKind.list => List.unmodifiable(listKeys),
+    GuideFilterKind.category || GuideFilterKind.all => null,
+  },
   list: switch (filter.kind) {
     GuideFilterKind.favorites => const LiveList.favorites(),
+    GuideFilterKind.list => LiveList.channelList(filter.listId!),
     GuideFilterKind.category => LiveList.category(filter.categoryKey!),
     GuideFilterKind.all => const LiveList.all(),
   },

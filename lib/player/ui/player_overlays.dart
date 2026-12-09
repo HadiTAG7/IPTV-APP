@@ -32,7 +32,7 @@ class OsdButton extends StatelessWidget {
 
   /// The widest a button gets, and the narrowest the OSD row makes it.
   static const double defaultWidth = 88;
-  static const double minWidth = 64;
+  static const double minWidth = 58;
 
   final IconData icon;
   final String label;
@@ -719,12 +719,16 @@ class PlayerStatsOverlay extends StatefulWidget {
     super.key,
     required this.controller,
     required this.redactValue,
+    this.hdrDisplay,
   });
 
   final PlaybackController controller;
 
   /// Masks credentials in values (URLs in error texts).
   final String Function(String value) redactValue;
+
+  /// Display HDR capability summary (e.g. "HDR10, HLG"), or null to omit.
+  final String? hdrDisplay;
 
   @override
   State<PlayerStatsOverlay> createState() => _PlayerStatsOverlayState();
@@ -769,23 +773,29 @@ class _PlayerStatsOverlayState extends State<PlayerStatsOverlay> {
       'ttff': l10n.statsFirstFrame,
       'hwdec': l10n.settingsHardwareDecoding,
       'view': l10n.player_statsVideoOutput,
+      'hdr': l10n.player_statsHdrDisplay,
       'format': l10n.player_statsFormat,
       'dropped': l10n.statsDroppedFrames,
       'reconnects': l10n.player_statsReconnects,
     };
+    final stats = <String, String>{
+      ..._stats,
+      if (widget.hdrDisplay != null && !_stats.containsKey('hdr'))
+        'hdr': widget.hdrDisplay!,
+    };
     final buffering = widget.controller.state.value.buffering;
     final rows = <(String, String)>[
       for (final MapEntry(:key, :value) in labels.entries)
-        if (_stats[key] != null)
+        if (stats[key] != null)
           (
             value,
             key == 'cache' && buffering
-                ? '${_stats[key]} · ${l10n.playerBuffering}'
-                : _stats[key]!,
+                ? '${stats[key]} · ${l10n.playerBuffering}'
+                : stats[key]!,
           ),
-      if (_stats['cache'] == null && buffering)
+      if (stats['cache'] == null && buffering)
         (l10n.player_statsBuffer, l10n.playerBuffering),
-      for (final MapEntry(:key, :value) in _stats.entries)
+      for (final MapEntry(:key, :value) in stats.entries)
         if (!labels.containsKey(key)) (key, value),
     ];
     return PlayerPanel(

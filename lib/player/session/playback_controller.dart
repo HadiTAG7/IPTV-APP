@@ -84,6 +84,10 @@ class _Session {
   bool userPaused = false;
   bool backgrounded = false;
   bool resumeOnForeground = false;
+
+  /// Set when [PlaybackController.recreateEngine] ran while a live stream was
+  /// backgrounded, so [PlaybackController.onForeground] builds a fresh engine.
+  bool pendingRecreate = false;
   Duration lastPosition = Duration.zero;
 
   /// Where the last early end ([PlaybackController._endedEarly]) happened.
@@ -156,6 +160,7 @@ class PlaybackController extends ChangeNotifier {
   final _gone = Completer<void>();
   double _volume = 1;
   bool _muted = false;
+  double _speed = 1;
 
   /// The cache size [setLite] chose; null leaves engines as created.
   bool? _lite;
@@ -213,6 +218,11 @@ class PlaybackController extends ChangeNotifier {
     }
     _session = s;
     _lastSession = s;
+    if (request.isLive && _speed != 1) {
+      _speed = 1;
+      unawaited(_engine?.setSpeed(1));
+      notifyListeners();
+    }
     final kind = _policy.pick(request.kind, _input(s));
     s.tried.add(kind);
     _error = null;
@@ -242,6 +252,27 @@ class PlaybackController extends ChangeNotifier {
       ..channelPref = target
       ..silentEngines.remove(target);
     await _switchEngine(s, target);
+  }
+
+  /// Disposes the current engine and reopens the current item with a freshly
+  /// constructed engine of [kind] (defaults to the current engine's kind, e.g.
+  /// after changing ExoPlayer's video output surface), preserving connection
+  /// hygiene.
+  Future<void> recreateEngine({EngineKind? kind}) async {
+    final s = _session;
+    final current = _engine;
+    if (s == null || current == null || _disposed) return;
+    final target = kind ?? current.kind;
+    if (s.isLive && s.backgrounded) {
+      s.pendingRecreate = true;
+      return;
+    }
+    s.pendingRecreate = false;
+    s.tried = {target};
+    s.everPlayed = false;
+    _setPhase(PlaybackPhase.opening);
+    _restartWatchdog(s);
+    await _open(s, target, _resumeRequest(s), forceRecreate: true);
   }
 
   /// Stops playback, saves progress and closes the connection. The engine
@@ -362,6 +393,19 @@ class PlaybackController extends ChangeNotifier {
     await _engine?.setMuted(muted);
   }
 
+  /// Playback speed multiplier (1.0 for normal speed; live streams always stay
+  /// at 1.0).
+  double get speed => _speed;
+
+  Future<void> setSpeed(double speed) async {
+    final s = _session;
+    final clamped = (s != null && s.isLive) ? 1.0 : speed.clamp(0.25, 4.0);
+    if (clamped == _speed) return;
+    _speed = clamped;
+    await _engine?.setSpeed(_speed);
+    if (!_disposed) notifyListeners();
+  }
+
   /// The Lite (smaller) or normal cache for this engine and later ones
   /// ([PlayerEngine.setLite]); untouched, engines keep the size they were
   /// created with.
@@ -430,12 +474,14 @@ class PlaybackController extends ChangeNotifier {
     s.backgrounded = false;
     if (s.isLive) {
       if (!s.resumeOnForeground) return;
+      final forceRecreate = s.pendingRecreate;
+      s.pendingRecreate = false;
       _setPhase(PlaybackPhase.opening);
       _restartWatchdog(s);
       final kind = _engine?.kind ?? _policy.pick(s.original.kind, _input(s));
       // A fallback skipped in the background must not use up that engine.
       s.tried = {kind};
-      await _open(s, kind, s.request);
+      await _open(s, kind, s.request, forceRecreate: forceRecreate);
     } else {
       _syncWatchdogPause();
       if (s.resumeOnForeground) await _engine?.play();
@@ -498,7 +544,12 @@ class PlaybackController extends ChangeNotifier {
   /// reopens (fallbacks, reconnects, engine switches).
   bool _holdPaused(_Session s) => !s.isLive && (s.backgrounded || s.userPaused);
 
-  Future<void> _open(_Session s, EngineKind kind, StreamRequest request) async {
+  Future<void> _open(
+    _Session s,
+    EngineKind kind,
+    StreamRequest request, {
+    bool forceRecreate = false,
+  }) async {
     _cancelSilentCheck();
     await _guard.switchTo(
       stop: () async => _engine?.stop(),
@@ -506,12 +557,13 @@ class PlaybackController extends ChangeNotifier {
         if (!_isCurrent(s)) return;
         // Live stays closed in the background; onForeground reopens it.
         if (s.isLive && s.backgrounded) return;
-        final engine = await _ensureEngine(kind);
+        final engine = await _ensureEngine(kind, forceRecreate: forceRecreate);
         if (engine == null || !_isCurrent(s)) return;
         _openStartedAt = _clock.now();
         _ttff = null;
         s.framedSinceOpen = false;
         await engine.open(request);
+        if (!s.isLive && _speed != 1) unawaited(engine.setSpeed(_speed));
         if (_isCurrent(s) && identical(_engine, engine) && _holdPaused(s)) {
           await engine.pause();
         }
@@ -530,9 +582,14 @@ class PlaybackController extends ChangeNotifier {
 
   /// The engine of [kind], replacing (and disposing) another kind first.
   /// Null when the controller was disposed meanwhile.
-  Future<PlayerEngine?> _ensureEngine(EngineKind kind) async {
+  Future<PlayerEngine?> _ensureEngine(
+    EngineKind kind, {
+    bool forceRecreate = false,
+  }) async {
     final current = _engine;
-    if (current != null && current.kind == kind) return current;
+    if (!forceRecreate && current != null && current.kind == kind) {
+      return current;
+    }
     if (current != null) {
       _detach(current);
       _engine = null;
@@ -547,6 +604,7 @@ class PlaybackController extends ChangeNotifier {
     _engineSub = engine.events.listen((e) => _onEngineEvent(engine, e));
     if (_volume != 1) unawaited(engine.setVolume(_volume));
     if (_muted) unawaited(engine.setMuted(true));
+    if (_speed != 1) unawaited(engine.setSpeed(_speed));
     final lite = _lite;
     if (lite != null) unawaited(engine.setLite(lite));
     if (!_disposed) {

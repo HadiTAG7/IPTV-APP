@@ -21,7 +21,7 @@ void main() {
       expect(s.lite, LiteSetting.auto);
       expect(s.liveEngine, EngineSetting.auto);
       expect(s.vodEngine, EngineSetting.auto);
-      expect(s.exoView, ExoViewType.texture);
+      expect(s.exoView, ExoViewType.auto);
       expect(s.hwdec, isTrue);
       expect(s.preferredAudioLang, 'ar');
       expect(s.preferredSubLang, 'ar');
@@ -120,6 +120,89 @@ void main() {
         'slang': 'ara,ar',
       });
       expect(const EngineOptions().subtitleLanguages, isNull);
+    });
+  });
+
+  group('ExoPlayer view', () {
+    const hdrTv = DeviceCaps(uiModeTv: true, touch: false, hdrTypes: ['hdr10']);
+    const sdrTv = DeviceCaps(uiModeTv: true, touch: false);
+    const hdrPhone = DeviceCaps(hdrTypes: ['hdr10', 'hlg']);
+
+    test('effectiveExoView: override wins, auto picks platform on HDR TVs', () {
+      const auto = AppSettings();
+      expect(effectiveExoView(hdrTv, auto), VideoViewType.platformView);
+      expect(effectiveExoView(sdrTv, auto), VideoViewType.textureView);
+      expect(effectiveExoView(hdrPhone, auto), VideoViewType.textureView);
+      expect(
+        effectiveExoView(const DeviceCaps.desktop(), auto),
+        VideoViewType.textureView,
+      );
+      const texture = AppSettings(exoView: ExoViewType.texture);
+      const platform = AppSettings(exoView: ExoViewType.platform);
+      expect(effectiveExoView(hdrTv, texture), VideoViewType.textureView);
+      expect(effectiveExoView(sdrTv, platform), VideoViewType.platformView);
+    });
+
+    test('viewType without caps: auto falls back to the texture view', () {
+      expect(ExoViewType.auto.viewType, VideoViewType.textureView);
+      expect(ExoViewType.texture.viewType, VideoViewType.textureView);
+      expect(ExoViewType.platform.viewType, VideoViewType.platformView);
+    });
+
+    test('engineOptions resolves auto only when caps are given', () {
+      const s = AppSettings();
+      expect(
+        s.engineOptions(lite: false).exoViewType,
+        VideoViewType.textureView,
+      );
+      expect(
+        s.engineOptions(lite: false, caps: hdrTv).exoViewType,
+        VideoViewType.platformView,
+      );
+      expect(
+        const AppSettings(exoView: ExoViewType.texture)
+            .engineOptions(lite: false, caps: hdrTv)
+            .exoViewType,
+        VideoViewType.textureView,
+      );
+    });
+
+    test('saved texture/platform choices are kept; auto round-trips', () {
+      expect(
+        AppSettings.fromJson(const {'exoView': 'texture'}).exoView,
+        ExoViewType.texture,
+      );
+      expect(
+        AppSettings.fromJson(const {'exoView': 'platform'}).exoView,
+        ExoViewType.platform,
+      );
+      expect(AppSettings.fromJson(const {}).exoView, ExoViewType.auto);
+      expect(
+        AppSettings.fromJson(const {'exoView': 'surface?'}).exoView,
+        ExoViewType.auto,
+      );
+      const s = AppSettings();
+      expect(s.toJson()['exoView'], 'auto');
+      expect(AppSettings.fromJson(s.toJson()), s);
+    });
+
+    test('engineOptionsProvider follows the device caps', () {
+      final hdr = ProviderContainer(
+        overrides: [deviceCapsProvider.overrideWithValue(hdrTv)],
+      );
+      addTearDown(hdr.dispose);
+      expect(
+        hdr.read(engineOptionsProvider).exoViewType,
+        VideoViewType.platformView,
+      );
+      final sdr = ProviderContainer(
+        overrides: [deviceCapsProvider.overrideWithValue(sdrTv)],
+      );
+      addTearDown(sdr.dispose);
+      expect(
+        sdr.read(engineOptionsProvider).exoViewType,
+        VideoViewType.textureView,
+      );
     });
   });
 

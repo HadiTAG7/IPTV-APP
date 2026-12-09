@@ -1059,5 +1059,98 @@
   "guideWatchChannel": "Watch channel",
   "@guideWatchChannel": {
     "description": "Button in the programme info of the guide: plays the programme's channel live."
-  }
+  },
+  "guideFilterLists": "My lists",
+  "settingsExoViewAuto": "Auto ({view})",
+  "@settingsExoViewAuto": {
+    "description": "ExoPlayer view type Auto choice showing the mode picked for this device.",
+    "placeholders": {
+      "view": {
+        "type": "String"
+      }
+    }
+  },
+  "playerVideoOutput": "Video output",
+  "playerVideoOutputSwitched": "Video output: {view}",
+  "@playerVideoOutputSwitched": {
+    "placeholders": {
+      "view": {
+        "type": "String"
+      }
+    }
+  },
+  "playerVideoOutputKeepTitle": "Keep this video output?",
+  "playerVideoOutputKeepBody": "Switched to {view}. Reverting in {seconds} s if colors or picture look worse.",
+  "@playerVideoOutputKeepBody": {
+    "placeholders": {
+      "view": {
+        "type": "String"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "playerVideoOutputKeep": "Keep",
+  "playerVideoOutputRevert": "Revert",
+  "player_statsHdrDisplay": "HDR display",
+  "playerSleepTimer": "Sleep timer",
+  "playerSleepOff": "Off",
+  "playerSleepMinutes": "{minutes} min",
+  "@playerSleepMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "playerSleepEndOfProgramme": "End of current programme",
+  "playerSleepSet": "Sleep timer set for {minutes} min",
+  "@playerSleepSet": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "playerSleepSetProgramme": "Playback will stop at the end of this programme",
+  "playerSleepCancelled": "Sleep timer off",
+  "playerSleepStillWatchingTitle": "Still watching?",
+  "playerSleepStillWatchingBody": "Playback will stop in {seconds} s.",
+  "@playerSleepStillWatchingBody": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "playerSleepKeepWatching": "Keep watching",
+  "playerSleepStopNow": "Stop now",
+  "playerSpeed": "Speed",
+  "playerSpeedNormal": "Normal (1x)",
+  "multiviewSaveLayout": "Save layout",
+  "multiviewOpenLayout": "Saved layouts",
+  "multiviewSaveLayoutTitle": "Save multiview layout",
+  "multiviewLayoutNameHint": "Layout name",
+  "multiviewLayoutSaved": "Layout saved",
+  "multiviewLayoutDeleted": "Layout deleted",
+  "multiviewNoSavedLayouts": "No saved layouts yet.",
+  "multiviewLayoutChannelCount": "{count, plural, =1{1 channel} other{{count} channels}}",
+  "@multiviewLayoutChannelCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "multiviewLayoutMissingChannels": "{count, plural, =1{1 channel is no longer available} other{{count} channels are no longer available}}",
+  "@multiviewLayoutMissingChannels": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "multiviewDeleteLayout": "Delete layout",
+  "multiviewLayoutEmpty": "Add at least one channel before saving."
 }

@@ -10,6 +10,7 @@ import 'package:iptv_player/features/help/help_screen.dart';
 import 'package:iptv_player/features/help/licenses_page.dart';
 import 'package:iptv_player/features/settings/settings_dialogs.dart';
 import 'package:iptv_player/features/settings/settings_screen.dart';
+import 'package:iptv_player/player/engine/engine_factory.dart';
 import 'package:iptv_player/player/engine/player_engine.dart';
 
 import '../../account/account_sync_test.dart'
@@ -389,7 +390,7 @@ void main() {
     expect(now().liveEngine, EngineSetting.mpv);
     await pick('settings-vodEngine', EngineSetting.auto, EngineSetting.exo);
     expect(now().vodEngine, EngineSetting.exo);
-    await pick('settings-exoView', ExoViewType.texture, ExoViewType.platform);
+    await pick('settings-exoView', ExoViewType.auto, ExoViewType.platform);
     expect(now().exoView, ExoViewType.platform);
     await pick('settings-audioLang', 'ar', 'en');
     expect(now().preferredAudioLang, 'en');
@@ -573,6 +574,58 @@ void main() {
     await moveTo(tester, choiceKey(LiteSetting.on));
     await press(tester, LogicalKeyboardKey.select);
     expect(h.container(tester).read(liteModeProvider), isTrue);
+    await h.dispose(tester);
+  });
+
+  testWidgets('ExoPlayer view Auto shows the view picked for the device', (
+    tester,
+  ) async {
+    const hdrTv = DeviceCaps(
+      uiModeTv: true,
+      touch: false,
+      totalRamMb: 4096,
+      hdrTypes: ['hdr10', 'hlg'],
+    );
+    var h = await pumpSettingsApp(tester, caps: hdrTv);
+    await openSettingsTv(tester);
+    expect(
+      _inRow('settings-exoView', en.settingsExoViewAuto(en.viewTypePlatform)),
+      findsOneWidget,
+    );
+    expect(
+      h.container(tester).read(engineOptionsProvider).exoViewType,
+      VideoViewType.platformView,
+    );
+    // Forcing the texture view wins over the device.
+    await moveTo(tester, const ValueKey('settings-exoView'));
+    await press(tester, LogicalKeyboardKey.select);
+    expect(
+      find.text(en.settingsExoViewAuto(en.viewTypePlatform)),
+      findsNWidgets(2),
+    );
+    await moveTo(tester, choiceKey(ExoViewType.texture));
+    await press(tester, LogicalKeyboardKey.select);
+    expect(
+      h.container(tester).read(engineOptionsProvider).exoViewType,
+      VideoViewType.textureView,
+    );
+    expect(_inRow('settings-exoView', en.viewTypeTexture), findsOneWidget);
+    await h.dispose(tester);
+
+    // An SDR TV keeps the texture view.
+    h = await pumpSettingsApp(
+      tester,
+      caps: const DeviceCaps(uiModeTv: true, touch: false, totalRamMb: 4096),
+    );
+    await openSettingsTv(tester);
+    expect(
+      _inRow('settings-exoView', en.settingsExoViewAuto(en.viewTypeTexture)),
+      findsOneWidget,
+    );
+    expect(
+      h.container(tester).read(engineOptionsProvider).exoViewType,
+      VideoViewType.textureView,
+    );
     await h.dispose(tester);
   });
 

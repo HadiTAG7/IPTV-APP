@@ -574,6 +574,7 @@ void main() {
         'sid': 'auto',
         'volume': '100',
         'mute': 'no',
+        'speed': '1',
       });
       unawaited(same.release());
       final software = core.lease(lite: false, hardwareDecoding: false);
@@ -582,6 +583,7 @@ void main() {
         'sid': 'auto',
         'volume': '100',
         'mute': 'no',
+        'speed': '1',
         'hwdec': 'no',
       });
       expect(identical(software.player, first.player), isTrue);

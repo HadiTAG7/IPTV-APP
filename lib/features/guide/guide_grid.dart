@@ -57,6 +57,7 @@ class GuideGrid extends ConsumerStatefulWidget {
     required this.sourceId,
     required this.filter,
     this.favoriteKeys = const [],
+    this.listKeys = const [],
     this.catalogVersion = 0,
   });
 
@@ -65,6 +66,9 @@ class GuideGrid extends ConsumerStatefulWidget {
 
   /// Favourite order, for [GuideFilter.favorites].
   final List<String> favoriteKeys;
+
+  /// Custom list order, for [GuideFilter.list].
+  final List<String> listKeys;
 
   /// Changes when the catalog was replaced (a sync), to reload the rows.
   final int catalogVersion;
@@ -155,8 +159,11 @@ class GuideGridState extends ConsumerState<GuideGrid> {
     super.didUpdateWidget(oldWidget);
     final old = oldWidget;
     final favorites = widget.filter.kind == GuideFilterKind.favorites;
+    final customList = widget.filter.kind == GuideFilterKind.list;
     // Reloaded in place, so a focused grid stays mounted.
     if (favorites && !listEquals(old.favoriteKeys, widget.favoriteKeys)) {
+      unawaited(_pager.reload());
+    } else if (customList && !listEquals(old.listKeys, widget.listKeys)) {
       unawaited(_pager.reload());
     } else if (old.catalogVersion != widget.catalogVersion) {
       unawaited(_pager.reload());
@@ -181,6 +188,7 @@ class GuideGridState extends ConsumerState<GuideGrid> {
       widget.sourceId,
       widget.filter,
       favoriteKeys: () => widget.favoriteKeys,
+      listKeys: () => widget.listKeys,
       window: _visibleRows,
     )..addListener(_onData);
     unawaited(pager.init());
@@ -494,6 +502,7 @@ class GuideGridState extends ConsumerState<GuideGrid> {
       channel: channel,
       filter: widget.filter,
       favoriteKeys: widget.favoriteKeys,
+      listKeys: widget.listKeys,
     );
     final navigator = Navigator.of(context);
     return () {

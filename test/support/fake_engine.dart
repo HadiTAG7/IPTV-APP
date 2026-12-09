@@ -126,9 +126,10 @@ class FakeEngine implements PlayerEngine {
   @override
   Future<Map<String, String>> stats() async => {'engine': _tag, ...statsMap};
 
-  /// Set by [setVolume] and [setMuted].
+  /// Set by [setVolume], [setMuted] and [setSpeed].
   double volume = 1;
   bool muted = false;
+  double speed = 1;
 
   @override
   Future<void> setVolume(double volume) async {
@@ -140,6 +141,12 @@ class FakeEngine implements PlayerEngine {
   Future<void> setMuted(bool muted) async {
     calls.add('setMuted $muted');
     this.muted = muted;
+  }
+
+  @override
+  Future<void> setSpeed(double speed) async {
+    calls.add('setSpeed $speed');
+    this.speed = speed;
   }
 
   /// Set by [setLite]; null until called.

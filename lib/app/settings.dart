@@ -43,13 +43,17 @@ enum EngineSetting {
   };
 }
 
-/// How ExoPlayer draws video on Android.
+/// How ExoPlayer draws video on Android. [auto] picks from the device, see
+/// [effectiveExoView].
 enum ExoViewType {
+  auto,
   texture,
   platform;
 
+  /// The view type without device facts: [auto] falls back to the texture
+  /// view. Prefer [effectiveExoView] when `DeviceCaps` are at hand.
   VideoViewType get viewType => switch (this) {
-    texture => VideoViewType.textureView,
+    auto || texture => VideoViewType.textureView,
     platform => VideoViewType.platformView,
   };
 }
@@ -66,7 +70,7 @@ class AppSettings {
     this.lite = LiteSetting.auto,
     this.liveEngine = EngineSetting.auto,
     this.vodEngine = EngineSetting.auto,
-    this.exoView = ExoViewType.texture,
+    this.exoView = ExoViewType.auto,
     this.hwdec = true,
     this.preferredAudioLang = 'ar',
     this.preferredSubLang = 'ar',
@@ -163,13 +167,18 @@ class AppSettings {
   );
 
   /// Engine options for the player, given whether Lite mode is in effect.
-  EngineOptions engineOptions({required bool lite}) => EngineOptions(
-    lite: lite,
-    hardwareDecoding: hwdec,
-    exoViewType: exoView.viewType,
-    preferredLanguages: preferredLanguagesFor(preferredAudioLang),
-    subtitleLanguages: preferredLanguagesFor(preferredSubLang),
-  );
+  /// With [caps], [ExoViewType.auto] resolves through [effectiveExoView];
+  /// without, it falls back to [ExoViewType.viewType].
+  EngineOptions engineOptions({required bool lite, DeviceCaps? caps}) =>
+      EngineOptions(
+        lite: lite,
+        hardwareDecoding: hwdec,
+        exoViewType: caps == null
+            ? exoView.viewType
+            : effectiveExoView(caps, this),
+        preferredLanguages: preferredLanguagesFor(preferredAudioLang),
+        subtitleLanguages: preferredLanguagesFor(preferredSubLang),
+      );
 
   @override
   bool operator ==(Object other) =>
@@ -211,6 +220,20 @@ bool effectiveLite(DeviceCaps caps, AppSettings settings) =>
       LiteSetting.on => true,
       LiteSetting.off => false,
       LiteSetting.auto => caps.lite,
+    };
+
+/// How ExoPlayer draws video: the Settings override, else the platform view
+/// on an Android TV whose display reports HDR (a SurfaceView keeps the HDR
+/// and frame-rate signalling a TextureView loses), the texture view
+/// everywhere else.
+VideoViewType effectiveExoView(DeviceCaps caps, AppSettings settings) =>
+    switch (settings.exoView) {
+      ExoViewType.texture => VideoViewType.textureView,
+      ExoViewType.platform => VideoViewType.platformView,
+      ExoViewType.auto =>
+        caps.isTv && caps.hdrDisplay
+            ? VideoViewType.platformView
+            : VideoViewType.textureView,
     };
 
 const _iso639_2 = {'ar': 'ara', 'en': 'eng', 'fr': 'fre', 'tr': 'tur'};

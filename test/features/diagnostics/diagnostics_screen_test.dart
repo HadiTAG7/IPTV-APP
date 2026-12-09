@@ -139,11 +139,55 @@ void main() {
             findsOneWidget,
           );
           expect(find.text('${l10n.diagDecoders} · audio/ac3'), findsOneWidget);
+          // An SDR box: no HDR display, the automatic view is the texture.
+          expect(
+            find.descendant(
+              of: find.byKey(const ValueKey('diagnostics-hdr')),
+              matching: find.text(l10n.commonNo),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.text(l10n.settingsExoViewAuto(l10n.viewTypeTexture)),
+            findsOneWidget,
+          );
           // The first action has the focus.
           expect(focusedIn(const ValueKey('diagnostics-run')), isTrue);
           await disposeRig(tester, d.rig);
         },
       );
+    });
+
+    testWidgets('an HDR TV lists its formats and uses the platform view', (
+      tester,
+    ) async {
+      final d = _DiagRig();
+      d.rig.autoPlay();
+      await _pumpDiagnostics(
+        tester,
+        d,
+        caps: const DeviceCaps(
+          uiModeTv: true,
+          touch: false,
+          totalRamMb: 4096,
+          hdrTypes: ['dolbyVision', 'hdr10', 'hlg'],
+        ),
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('diagnostics-hdr')),
+          matching: find.text('Dolby Vision · HDR10 · HLG'),
+        ),
+        findsOneWidget,
+      );
+      final l10n = lookupAppLocalizations(en);
+      expect(
+        find.text(l10n.settingsExoViewAuto(l10n.viewTypePlatform)),
+        findsOneWidget,
+      );
+      // The engine test starts on the view the player would use.
+      expect(find.text('ExoPlayer view: Platform view'), findsOneWidget);
+      await disposeRig(tester, d.rig);
     });
 
     testWidgets('phone layout renders and scrolls to the log', (tester) async {
@@ -437,6 +481,30 @@ void main() {
       );
       expect(summary, contains('SoC: g12a Amlogic, cores'));
       expect(summary, isNot(contains('(Amlogic)')));
+      expect(summary, contains('HDR display: no'));
+      expect(summary, contains('exo auto (textureView), hwdec'));
+    });
+
+    test('the summary names HDR formats and the resolved ExoPlayer view', () {
+      String summaryFor(AppSettings settings) => buildDiagnosticsSummary(
+        DiagnosticsSnapshot(
+          caps: const DeviceCaps(
+            uiModeTv: true,
+            touch: false,
+            hdrTypes: ['hdr10', 'hlg'],
+          ),
+          formFactor: FormFactor.tv,
+          lite: false,
+          settings: settings,
+        ),
+      );
+      final auto = summaryFor(const AppSettings());
+      expect(auto, contains('HDR display: hdr10, hlg'));
+      expect(auto, contains('exo auto (platformView), hwdec'));
+      final forced = summaryFor(
+        const AppSettings(exoView: ExoViewType.texture),
+      );
+      expect(forced, contains('exo texture, hwdec'));
     });
   });
 }

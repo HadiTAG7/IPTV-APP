@@ -1640,4 +1640,132 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideWatchChannel => 'Watch channel';
+
+  @override
+  String get guideFilterLists => 'My lists';
+
+  @override
+  String settingsExoViewAuto(String view) {
+    return 'Auto ($view)';
+  }
+
+  @override
+  String get playerVideoOutput => 'Video output';
+
+  @override
+  String playerVideoOutputSwitched(String view) {
+    return 'Video output: $view';
+  }
+
+  @override
+  String get playerVideoOutputKeepTitle => 'Keep this video output?';
+
+  @override
+  String playerVideoOutputKeepBody(String view, int seconds) {
+    return 'Switched to $view. Reverting in $seconds s if colors or picture look worse.';
+  }
+
+  @override
+  String get playerVideoOutputKeep => 'Keep';
+
+  @override
+  String get playerVideoOutputRevert => 'Revert';
+
+  @override
+  String get player_statsHdrDisplay => 'HDR display';
+
+  @override
+  String get playerSleepTimer => 'Sleep timer';
+
+  @override
+  String get playerSleepOff => 'Off';
+
+  @override
+  String playerSleepMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get playerSleepEndOfProgramme => 'End of current programme';
+
+  @override
+  String playerSleepSet(int minutes) {
+    return 'Sleep timer set for $minutes min';
+  }
+
+  @override
+  String get playerSleepSetProgramme =>
+      'Playback will stop at the end of this programme';
+
+  @override
+  String get playerSleepCancelled => 'Sleep timer off';
+
+  @override
+  String get playerSleepStillWatchingTitle => 'Still watching?';
+
+  @override
+  String playerSleepStillWatchingBody(int seconds) {
+    return 'Playback will stop in $seconds s.';
+  }
+
+  @override
+  String get playerSleepKeepWatching => 'Keep watching';
+
+  @override
+  String get playerSleepStopNow => 'Stop now';
+
+  @override
+  String get playerSpeed => 'Speed';
+
+  @override
+  String get playerSpeedNormal => 'Normal (1x)';
+
+  @override
+  String get multiviewSaveLayout => 'Save layout';
+
+  @override
+  String get multiviewOpenLayout => 'Saved layouts';
+
+  @override
+  String get multiviewSaveLayoutTitle => 'Save multiview layout';
+
+  @override
+  String get multiviewLayoutNameHint => 'Layout name';
+
+  @override
+  String get multiviewLayoutSaved => 'Layout saved';
+
+  @override
+  String get multiviewLayoutDeleted => 'Layout deleted';
+
+  @override
+  String get multiviewNoSavedLayouts => 'No saved layouts yet.';
+
+  @override
+  String multiviewLayoutChannelCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count channels',
+      one: '1 channel',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String multiviewLayoutMissingChannels(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count channels are no longer available',
+      one: '1 channel is no longer available',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get multiviewDeleteLayout => 'Delete layout';
+
+  @override
+  String get multiviewLayoutEmpty => 'Add at least one channel before saving.';
 }

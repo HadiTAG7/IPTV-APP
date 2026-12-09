@@ -21,7 +21,7 @@ Future<void> focusOsdButton(
   if (find.byKey(const ValueKey('player-osd')).evaluate().isEmpty) {
     await press(tester, next);
   }
-  for (var i = 0; i < 10; i++) {
+  for (var i = 0; i < 12; i++) {
     if (focusedIn(ValueKey('player-osd-$name'))) return;
     await press(tester, next);
   }
@@ -242,8 +242,8 @@ void main() {
       expect(find.text('Options'), findsOneWidget);
       expect(focusedIn(const ValueKey('player-choice-0')), isTrue);
       // Channels, Audio, Subtitles, Aspect, Favourite, Add to list, Switch
-      // player, Guide, Stats.
-      for (var i = 0; i < 8; i++) {
+      // player, Video output, Sleep timer, Guide, Stats.
+      for (var i = 0; i < 10; i++) {
         await press(tester, LogicalKeyboardKey.arrowDown);
       }
       await press(tester, LogicalKeyboardKey.select);

@@ -78,7 +78,7 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
       clock: ref.read(clockProvider),
       timeout: ref.read(diagnosticsTestTimeoutProvider),
       log: ref.read(ringLogProvider),
-      exoViewType: ref.read(settingsProvider).exoView.viewType,
+      exoViewType: ref.read(engineOptionsProvider).exoViewType,
     )..addListener(_rebuild);
   }
 
@@ -299,6 +299,13 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                     value: yesNo(caps.touch),
                   ),
                   _InfoRow(
+                    key: const ValueKey('diagnostics-hdr'),
+                    label: l10n.player_statsHdrDisplay,
+                    value: caps.hdrDisplay
+                        ? caps.hdrTypes.map(_hdrTypeLabel).join(' · ')
+                        : yesNo(false),
+                  ),
+                  _InfoRow(
                     label: l10n.diagAbis,
                     value: _orUnknown(l10n, caps.supportedAbis.join(', ')),
                   ),
@@ -350,9 +357,13 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
                   ),
                   _InfoRow(
                     label: l10n.settingsExoViewType,
-                    value: settings.exoView == ExoViewType.platform
-                        ? l10n.viewTypePlatform
-                        : l10n.viewTypeTexture,
+                    value: switch (settings.exoView) {
+                      ExoViewType.auto => l10n.settingsExoViewAuto(
+                        _viewTypeLabel(l10n, effectiveExoView(caps, settings)),
+                      ),
+                      ExoViewType.texture => l10n.viewTypeTexture,
+                      ExoViewType.platform => l10n.viewTypePlatform,
+                    },
                   ),
                   _InfoRow(
                     label: l10n.settingsHardwareDecoding,
@@ -452,6 +463,20 @@ class _DiagnosticsScreenState extends ConsumerState<DiagnosticsScreen> {
   }
 
   static String _flag(bool v) => v ? 'on' : 'off';
+
+  static String _viewTypeLabel(AppLocalizations l10n, VideoViewType v) =>
+      v == VideoViewType.platformView
+      ? l10n.viewTypePlatform
+      : l10n.viewTypeTexture;
+
+  /// Display names for `DeviceCaps.hdrTypes` (format names, not translated).
+  static String _hdrTypeLabel(String type) => switch (type) {
+    'dolbyVision' => 'Dolby Vision',
+    'hdr10' => 'HDR10',
+    'hdr10Plus' => 'HDR10+',
+    'hlg' => 'HLG',
+    _ => type,
+  };
 
   static String _onOff(AppLocalizations l10n, bool v) =>
       v ? l10n.commonOn : l10n.commonOff;

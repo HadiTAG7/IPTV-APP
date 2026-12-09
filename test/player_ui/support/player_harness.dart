@@ -303,6 +303,7 @@ Future<void> pumpPlayerApp(
   WidgetTester tester,
   PlayerRig rig, {
   bool tv = true,
+  DeviceCaps? caps,
   Locale locale = en,
   AppSettings settings = const AppSettings(),
   TargetPlatform platform = TargetPlatform.android,
@@ -345,11 +346,12 @@ Future<void> pumpPlayerApp(
       overrides: [
         databaseProvider.overrideWithValue(rig.db),
         deviceCapsProvider.overrideWithValue(
-          tv
-              ? tvCaps
-              : desktop
-              ? DeviceCaps.desktop(platform: platform)
-              : phoneCaps,
+          caps ??
+              (tv
+                  ? tvCaps
+                  : desktop
+                  ? DeviceCaps.desktop(platform: platform)
+                  : phoneCaps),
         ),
         initialSettingsProvider.overrideWithValue(settings),
         ringLogProvider.overrideWithValue(rig.log),

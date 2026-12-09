@@ -316,12 +316,14 @@ class _GuideFilterPickerState extends State<_GuideFilterPicker> {
   }
 }
 
-/// The picker's choices: favourites (when there are any), all channels,
-/// then every visible category that has channels.
+/// The picker's choices: favourites (when there are any), the user's non-empty
+/// channel lists in list order, all channels, then every visible category
+/// that has channels.
 List<GuideFilterOption> guideFilterOptions(
   AppLocalizations l10n, {
   required List<String> favoriteKeys,
   required List<CategoryRow> categories,
+  List<ChannelListRow> lists = const [],
 }) => [
   if (favoriteKeys.isNotEmpty)
     (
@@ -329,6 +331,9 @@ List<GuideFilterOption> guideFilterOptions(
       label: l10n.liveFavorites,
       count: favoriteKeys.length,
     ),
+  for (final l in lists)
+    if (l.count > 0)
+      (filter: GuideFilter.list(l.id), label: l.name, count: l.count),
   (filter: GuideFilter.all, label: l10n.liveAllChannels, count: null),
   for (final c in categories)
     if (c.itemCount > 0)

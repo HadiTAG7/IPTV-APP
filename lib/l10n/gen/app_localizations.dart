@@ -2833,6 +2833,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Watch channel'**
   String get guideWatchChannel;
+
+  /// No description provided for @guideFilterLists.
+  ///
+  /// In en, this message translates to:
+  /// **'My lists'**
+  String get guideFilterLists;
+
+  /// ExoPlayer view type Auto choice showing the mode picked for this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto ({view})'**
+  String settingsExoViewAuto(String view);
+
+  /// No description provided for @playerVideoOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'Video output'**
+  String get playerVideoOutput;
+
+  /// No description provided for @playerVideoOutputSwitched.
+  ///
+  /// In en, this message translates to:
+  /// **'Video output: {view}'**
+  String playerVideoOutputSwitched(String view);
+
+  /// No description provided for @playerVideoOutputKeepTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this video output?'**
+  String get playerVideoOutputKeepTitle;
+
+  /// No description provided for @playerVideoOutputKeepBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched to {view}. Reverting in {seconds} s if colors or picture look worse.'**
+  String playerVideoOutputKeepBody(String view, int seconds);
+
+  /// No description provided for @playerVideoOutputKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get playerVideoOutputKeep;
+
+  /// No description provided for @playerVideoOutputRevert.
+  ///
+  /// In en, this message translates to:
+  /// **'Revert'**
+  String get playerVideoOutputRevert;
+
+  /// No description provided for @player_statsHdrDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'HDR display'**
+  String get player_statsHdrDisplay;
+
+  /// No description provided for @playerSleepTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep timer'**
+  String get playerSleepTimer;
+
+  /// No description provided for @playerSleepOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get playerSleepOff;
+
+  /// No description provided for @playerSleepMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String playerSleepMinutes(int minutes);
+
+  /// No description provided for @playerSleepEndOfProgramme.
+  ///
+  /// In en, this message translates to:
+  /// **'End of current programme'**
+  String get playerSleepEndOfProgramme;
+
+  /// No description provided for @playerSleepSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep timer set for {minutes} min'**
+  String playerSleepSet(int minutes);
+
+  /// No description provided for @playerSleepSetProgramme.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback will stop at the end of this programme'**
+  String get playerSleepSetProgramme;
+
+  /// No description provided for @playerSleepCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep timer off'**
+  String get playerSleepCancelled;
+
+  /// No description provided for @playerSleepStillWatchingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Still watching?'**
+  String get playerSleepStillWatchingTitle;
+
+  /// No description provided for @playerSleepStillWatchingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback will stop in {seconds} s.'**
+  String playerSleepStillWatchingBody(int seconds);
+
+  /// No description provided for @playerSleepKeepWatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep watching'**
+  String get playerSleepKeepWatching;
+
+  /// No description provided for @playerSleepStopNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop now'**
+  String get playerSleepStopNow;
+
+  /// No description provided for @playerSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get playerSpeed;
+
+  /// No description provided for @playerSpeedNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal (1x)'**
+  String get playerSpeedNormal;
+
+  /// No description provided for @multiviewSaveLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Save layout'**
+  String get multiviewSaveLayout;
+
+  /// No description provided for @multiviewOpenLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved layouts'**
+  String get multiviewOpenLayout;
+
+  /// No description provided for @multiviewSaveLayoutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save multiview layout'**
+  String get multiviewSaveLayoutTitle;
+
+  /// No description provided for @multiviewLayoutNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout name'**
+  String get multiviewLayoutNameHint;
+
+  /// No description provided for @multiviewLayoutSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout saved'**
+  String get multiviewLayoutSaved;
+
+  /// No description provided for @multiviewLayoutDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout deleted'**
+  String get multiviewLayoutDeleted;
+
+  /// No description provided for @multiviewNoSavedLayouts.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved layouts yet.'**
+  String get multiviewNoSavedLayouts;
+
+  /// No description provided for @multiviewLayoutChannelCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 channel} other{{count} channels}}'**
+  String multiviewLayoutChannelCount(int count);
+
+  /// No description provided for @multiviewLayoutMissingChannels.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 channel is no longer available} other{{count} channels are no longer available}}'**
+  String multiviewLayoutMissingChannels(int count);
+
+  /// No description provided for @multiviewDeleteLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete layout'**
+  String get multiviewDeleteLayout;
+
+  /// No description provided for @multiviewLayoutEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least one channel before saving.'**
+  String get multiviewLayoutEmpty;
 }
 
 class _AppLocalizationsDelegate

@@ -36,6 +36,54 @@ extension GuideQueries on AppDatabase {
           .map((rows) => [for (final r in rows) r.read<String>('k')])
           .distinct(listEquals);
 
+  /// User channel lists of [sourceId] in list order, counting only channels
+  /// currently present in the committed catalog (vanished channels excluded).
+  Stream<List<ChannelListRow>> watchAvailableChannelLists(int sourceId) =>
+      customSelect(
+        'SELECT l.id AS id, l.source_id AS source_id, l.name AS name, '
+        'l.position AS position, COUNT(c."key") AS n '
+        'FROM channel_lists l '
+        'LEFT JOIN channel_list_items i ON i.list_id = l.id '
+        'LEFT JOIN channels c ON c.source_id = l.source_id '
+        'AND c."key" = i."key" '
+        'AND c.first_gen <= (SELECT generation FROM sources WHERE id = ?1) '
+        'WHERE l.source_id = ?1 '
+        'GROUP BY l.id ORDER BY l.position, l.id',
+        variables: [Variable.withInt(sourceId)],
+        readsFrom: {channelLists, channelListItems, channels, sources},
+      ).watch().map(
+        (rows) => [
+          for (final r in rows)
+            ChannelListRow(
+              id: r.read<int>('id'),
+              sourceId: r.read<int>('source_id'),
+              name: r.read<String>('name'),
+              position: r.read<int>('position'),
+              count: r.read<int>('n'),
+            ),
+        ],
+      );
+
+  /// Keys of the channels in user list [listId] of [sourceId] that are in its
+  /// committed catalog, in list order (vanished channels are left out);
+  /// emitted again when the list or catalog changes.
+  Stream<List<String>> watchAvailableListChannelKeys(
+    int sourceId,
+    int listId,
+  ) =>
+      customSelect(
+            'SELECT i."key" AS k FROM channel_list_items i '
+            'JOIN channels c ON c.source_id = ?1 AND c."key" = i."key" '
+            'WHERE i.list_id = ?2 '
+            'AND c.first_gen <= (SELECT generation FROM sources WHERE id = ?1) '
+            'ORDER BY i.position, i."key"',
+            variables: [Variable.withInt(sourceId), Variable.withInt(listId)],
+            readsFrom: {channelListItems, channels, sources},
+          )
+          .watch()
+          .map((rows) => [for (final r in rows) r.read<String>('k')])
+          .distinct(listEquals);
+
   Selectable<QueryRow> _hasGuideData(int sourceId) => customSelect(
     'SELECT EXISTS (SELECT 1 FROM channel_epg_map m '
     'JOIN epg_sources es ON es.id = m.epg_source_id AND es.enabled = 1 '

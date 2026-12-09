@@ -19,6 +19,7 @@ import '../../tv/dpad_shortcuts.dart';
 import '../../tv/focus_watchdog.dart';
 import '../../tv/key_repeat.dart';
 import '../../tv/tv_focusable.dart';
+import '../../tv/tv_text_field.dart';
 import '../../widgets/bidi_text.dart';
 import '../../widgets/dialog_click_guard.dart';
 import '../connection_budget.dart';
@@ -28,30 +29,14 @@ import '../player_providers.dart';
 import '../session/playback_controller.dart';
 import '../ui/channel_panel.dart';
 import '../ui/player_route.dart';
+import 'multiview_presets.dart';
 import 'multiview_tile.dart';
 import 'multiview_tile_view.dart';
 
+export 'multiview_presets.dart' show MultiViewLayout;
+
 /// Route name of the split screen.
 const kMultiViewRouteName = '/multiview';
-
-/// The split screen's layouts.
-enum MultiViewLayout {
-  /// Two tiles side by side.
-  two(2),
-
-  /// Four tiles, two by two.
-  four(4);
-
-  const MultiViewLayout(this.count);
-
-  /// Tiles shown.
-  final int count;
-
-  /// Tiles per row (both layouts).
-  static const columns = 2;
-
-  int get rows => count ~/ columns;
-}
 
 /// Opens the split screen on [navigator] with [first] in its first tile
 /// (the player hands its channel over), the window fullscreen when
@@ -106,14 +91,15 @@ Future<void> openMultiView(
 ///   others keep playing, hidden) and restores it. Hovering a tile shows
 ///   Change channel, Separate window (not on a failed tile) and Remove, and
 ///   on a maximized one Show all tiles; moving the mouse shows the bar
-///   (Back, layout, fullscreen). The second click of a double click on
+///   (Back, layout, saved layouts, fullscreen). The second click of a double click on
 ///   something that goes away never reaches the tile under it.
 /// * Keys: arrows move the active tile (mirrored in Arabic), Enter
 ///   maximizes and restores (adds a channel to an empty tile, retries a
 ///   failed one), C changes the channel, M mutes, Delete removes the
 ///   channel, D detaches it into a separate window ([DetachedWindows]), L
 ///   switches the layout (from a maximized tile of 4 it shows all the tiles
-///   first), F and F11 toggle the window's fullscreen, Escape shows all the
+///   first), S saves the layout, O opens saved layouts, F and F11 toggle
+///   the window's fullscreen, Escape shows all the
 ///   tiles again, leaves fullscreen, then the split screen. Tab never takes
 ///   the keyboard away; while a message is over the split screen no key
 ///   acts on the tiles.
@@ -198,6 +184,8 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
   bool _background = false;
   bool _closing = false;
   int _dialogs = 0;
+  bool _restoring = false;
+  late final _presets = MultiViewPresetStore(ref.read(settingsDaoProvider));
 
   final _rootNode = FocusNode(debugLabel: 'multiview');
   FocusWatchdogState? _watchdog;
@@ -558,34 +546,21 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
 
   Future<void> _showInUse(String message) async {
     final l10n = AppLocalizations.of(context);
-    Offset? clickAt;
-    await _dialog<void>(
-      () => showDialog<void>(
-        context: context,
-        // The second click of a double click on the channel would close it
-        // before it could be read.
-        builder: (context) => DialogClickGuard(
-          onClick: (at) => clickAt = at,
-          child: AlertDialog(
-            key: const ValueKey('multiview-in-use'),
-            title: Text(l10n.multiviewNoConnectionTitle),
-            content: Text(message),
-            actions: [
-              FilledButton(
-                key: const ValueKey('multiview-in-use-ok'),
-                autofocus: true,
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(l10n.commonOk),
-              ),
-            ],
+    await _guardedDialog<void>(
+      (context) => AlertDialog(
+        key: const ValueKey('multiview-in-use'),
+        title: Text(l10n.multiviewNoConnectionTitle),
+        content: Text(message),
+        actions: [
+          FilledButton(
+            key: const ValueKey('multiview-in-use-ok'),
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l10n.commonOk),
           ),
-        ),
+        ],
       ),
     );
-    // Closed with a click (OK, or beside it): the second click of a double
-    // click would reach the tile or the picker under it.
-    final at = clickAt;
-    if (at != null) _guardClick(at: at);
   }
 
   /// Empties [tile]: its stream stops and its connection is free.
@@ -736,6 +711,109 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
       _active = _slots.indexOf(active);
     });
     _configureTiles();
+  }
+
+  // ---------------------------------------------------------------------
+  // Saved layouts.
+
+  void _snack(String message) {
+    if (!mounted || _closing) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _saveLayout() async {
+    if (_dialogs > 0 || _restoring || _closing) return;
+    final l10n = AppLocalizations.of(context);
+    final layout = _layout;
+    final active = _active;
+    final slots = [
+      for (final tile in _slots.take(layout.count))
+        if (tile.channel case final channel?)
+          MultiViewPresetSlot(
+            sourceId: channel.sourceId,
+            channelKey: channel.key,
+            channelName: channel.name,
+          )
+        else
+          null,
+    ];
+    final channels = slots.whereType<MultiViewPresetSlot>();
+    if (channels.isEmpty) {
+      _snack(l10n.multiviewLayoutEmpty);
+      return;
+    }
+    final initial = channels.first.channelName ?? l10n.playerSplitScreen;
+    final name = await _guardedDialog<String>(
+      (_) => _PresetNameDialog(initial: initial),
+    );
+    if (name == null || !mounted || _closing) return;
+    try {
+      await _presets.save(
+        MultiViewPreset(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          name: name,
+          layout: layout,
+          slots: slots,
+          activeSlot: active,
+        ),
+      );
+      _snack(l10n.multiviewLayoutSaved);
+    } on Object {
+      _snack(l10n.commonErrorGeneric);
+    }
+  }
+
+  Future<void> _openLayouts() async {
+    if (_dialogs > 0 || _restoring || _closing) return;
+    final preset = await _guardedDialog<MultiViewPreset>(
+      (_) => _PresetListDialog(store: _presets, onMessage: _snack),
+    );
+    if (preset == null || !mounted || _closing) return;
+    final l10n = AppLocalizations.of(context);
+    final catalog = ref.read(catalogDaoProvider);
+    setState(() {
+      _restoring = true;
+      _pickerTile = null;
+      _maximized = null;
+      _layout = preset.layout;
+      _active = preset.activeSlot;
+    });
+    try {
+      for (final tile in _slots) {
+        // clear releases the reservation immediately and registers the stop
+        // with ConnectionDrains. _tune waits only where the budget needs it.
+        unawaited(tile.clear());
+      }
+      _configureTiles();
+      final order = [
+        preset.activeSlot,
+        for (var i = 0; i < preset.layout.count; i++)
+          if (i != preset.activeSlot) i,
+      ];
+      var missing = 0;
+      for (final i in order) {
+        final slot = preset.slots[i];
+        if (slot == null) continue;
+        final row = await catalog.channelByKey(slot.sourceId, slot.channelKey);
+        if (!mounted || _closing) return;
+        if (row == null) {
+          missing++;
+          continue;
+        }
+        if (await _tune(_slots[i], MultiViewChannel.of(slot.sourceId, row)) &&
+            i == preset.activeSlot) {
+          _lastSource = slot.sourceId;
+        }
+        if (!mounted || _closing) return;
+      }
+      if (missing > 0) _snack(l10n.multiviewLayoutMissingChannels(missing));
+    } on Object {
+      _snack(l10n.commonErrorGeneric);
+    } finally {
+      if (mounted && !_closing) setState(() => _restoring = false);
+    }
   }
 
   // ---------------------------------------------------------------------
@@ -1012,6 +1090,24 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
     }
   }
 
+  Future<T?> _guardedDialog<T>(WidgetBuilder builder) async {
+    Offset? clickAt;
+    _restartBarTimer();
+    final result = await _dialog<T>(
+      () => showDialog<T>(
+        context: context,
+        builder: (context) => DialogClickGuard(
+          onClick: (at) => clickAt = at,
+          child: builder(context),
+        ),
+      ),
+    );
+    final at = clickAt;
+    if (at != null) _guardClick(at: at);
+    _restartBarTimer();
+    return result;
+  }
+
   // ---------------------------------------------------------------------
   // Keys, Back.
 
@@ -1026,6 +1122,11 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
     final down = event is KeyDownEvent;
+    if (_restoring &&
+        key != LogicalKeyboardKey.escape &&
+        key != LogicalKeyboardKey.goBack) {
+      return KeyEventResult.handled;
+    }
     if (_desktop &&
         (key == LogicalKeyboardKey.f11 || key == LogicalKeyboardKey.keyF)) {
       if (down) _toggleWindowFullscreen();
@@ -1072,6 +1173,10 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
       if (down) unawaited(_detach(tile));
     } else if (key == LogicalKeyboardKey.keyL) {
       if (down) _toggleLayout();
+    } else if (key == LogicalKeyboardKey.keyS) {
+      if (down) unawaited(_saveLayout());
+    } else if (key == LogicalKeyboardKey.keyO) {
+      if (down) unawaited(_openLayouts());
     } else {
       return KeyEventResult.ignored;
     }
@@ -1164,8 +1269,11 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _grid(aspect),
-                  if (_barVisible && pickerTile == null && !_closing)
+                  AbsorbPointer(absorbing: _restoring, child: _grid(aspect)),
+                  if (_barVisible &&
+                      pickerTile == null &&
+                      !_closing &&
+                      !_restoring)
                     _bar(l10n),
                   if (pickerTile != null && pickerSource != null)
                     Positioned.fill(
@@ -1284,9 +1392,13 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
                 onPressed: _onBarBack,
               ),
               const SizedBox(width: Spacing.md),
-              Text(
-                l10n.playerSplitScreen,
-                style: Theme.of(context).textTheme.titleMedium,
+              Flexible(
+                child: Text(
+                  l10n.playerSplitScreen,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
               const SizedBox(width: Spacing.md),
               MultiViewButton(
@@ -1297,6 +1409,22 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
                     : l10n.multiviewTwoChannels,
                 size: 40,
                 onPressed: _toggleLayout,
+              ),
+              const SizedBox(width: Spacing.sm),
+              MultiViewButton(
+                key: const ValueKey('multiview-save-layout'),
+                icon: Icons.bookmark_add_outlined,
+                label: l10n.multiviewSaveLayout,
+                size: 40,
+                onPressed: _saveLayout,
+              ),
+              const SizedBox(width: Spacing.sm),
+              MultiViewButton(
+                key: const ValueKey('multiview-open-layout'),
+                icon: Icons.bookmarks_outlined,
+                label: l10n.multiviewOpenLayout,
+                size: 40,
+                onPressed: _openLayouts,
               ),
               if (_desktop) ...[
                 const SizedBox(width: Spacing.sm),
@@ -1314,6 +1442,147 @@ class _MultiViewScreenState extends ConsumerState<MultiViewScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PresetNameDialog extends StatefulWidget {
+  const _PresetNameDialog({required this.initial});
+  final String initial;
+
+  @override
+  State<_PresetNameDialog> createState() => _PresetNameDialogState();
+}
+
+class _PresetNameDialogState extends State<_PresetNameDialog> {
+  late final _name = TextEditingController(text: widget.initial)
+    ..selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: widget.initial.length,
+    );
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _name.text.trim();
+    if (name.isNotEmpty) Navigator.of(context).pop(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.multiviewSaveLayoutTitle),
+      content: TvTextField(
+        autofocus: true,
+        controller: _name,
+        decoration: InputDecoration(labelText: l10n.multiviewLayoutNameHint),
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _submit(),
+        onChanged: (_) => setState(() {}),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.commonCancel),
+        ),
+        FilledButton(
+          onPressed: _name.text.trim().isEmpty ? null : _submit,
+          child: Text(l10n.commonSave),
+        ),
+      ],
+    );
+  }
+}
+
+class _PresetListDialog extends StatefulWidget {
+  const _PresetListDialog({required this.store, required this.onMessage});
+  final MultiViewPresetStore store;
+  final ValueChanged<String> onMessage;
+
+  @override
+  State<_PresetListDialog> createState() => _PresetListDialogState();
+}
+
+class _PresetListDialogState extends State<_PresetListDialog> {
+  late Future<List<MultiViewPreset>> _items = widget.store.load();
+  bool _deleting = false;
+
+  Future<void> _delete(MultiViewPreset preset) async {
+    if (_deleting) return;
+    setState(() => _deleting = true);
+    final l10n = AppLocalizations.of(context);
+    try {
+      final remaining = await widget.store.delete(preset.id);
+      if (!mounted) return;
+      setState(() => _items = Future.value(remaining));
+      widget.onMessage(l10n.multiviewLayoutDeleted);
+    } on Object {
+      if (mounted) widget.onMessage(l10n.commonErrorGeneric);
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.multiviewOpenLayout),
+      content: SizedBox(
+        width: 400,
+        child: FutureBuilder<List<MultiViewPreset>>(
+          future: _items,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) return Text(l10n.commonErrorGeneric);
+            final presets = snapshot.data;
+            if (presets == null) {
+              return const Center(
+                heightFactor: 1,
+                child: CircularProgressIndicator(),
+              );
+            }
+            if (presets.isEmpty) return Text(l10n.multiviewNoSavedLayouts);
+            return SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final preset in presets)
+                    ListTile(
+                      key: ValueKey(preset.id),
+                      autofocus: preset == presets.first,
+                      leading: CircleAvatar(
+                        child: Text('${preset.layout.count}'),
+                      ),
+                      title: BidiText(preset.name),
+                      subtitle: Text(
+                        l10n.multiviewLayoutChannelCount(preset.channelCount),
+                      ),
+                      onTap: _deleting
+                          ? null
+                          : () => Navigator.of(context).pop(preset),
+                      trailing: IconButton(
+                        tooltip: l10n.multiviewDeleteLayout,
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: _deleting ? null : () => _delete(preset),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.commonCancel),
+        ),
+      ],
     );
   }
 }

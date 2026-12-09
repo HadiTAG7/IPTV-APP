@@ -158,6 +158,9 @@ abstract class PlayerEngine {
   /// starts unmuted.
   Future<void> setMuted(bool muted);
 
+  /// Playback speed multiplier (e.g. 0.75..2.0, default 1.0) for VOD items.
+  Future<void> setSpeed(double speed);
+
   /// Uses the smaller Lite cache ([lite]) or the normal one from now on,
   /// whatever the engine was created with. Engines whose buffer is not
   /// theirs to size ignore it.

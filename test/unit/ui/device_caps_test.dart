@@ -35,6 +35,7 @@ Map<Object?, Object?> _channelMap({
   'sdkInt': 30,
   'model': 'Example Box 4K',
   'manufacturer': 'ExampleCorp',
+  'hdrTypes': <Object?>['hdr10', 'hlg'],
 };
 
 const _contractKeys = {
@@ -52,6 +53,7 @@ const _contractKeys = {
   'sdkInt',
   'model',
   'manufacturer',
+  'hdrTypes',
 };
 
 void main() {
@@ -78,6 +80,31 @@ void main() {
       expect(caps.sdkInt, 30);
       expect(caps.model, 'Example Box 4K');
       expect(caps.manufacturer, 'ExampleCorp');
+      expect(caps.hdrTypes, ['hdr10', 'hlg']);
+      expect(caps.hdrDisplay, isTrue);
+    });
+
+    test('hdrTypes: drops nulls and duplicates, empty means SDR', () {
+      final caps = DeviceCaps.fromMap(<Object?, Object?>{
+        'hdrTypes': <Object?>['dolbyVision', null, 'hdr10', 'dolbyVision'],
+      });
+      expect(caps.hdrTypes, ['dolbyVision', 'hdr10']);
+      expect(caps.hdrDisplay, isTrue);
+      expect(
+        DeviceCaps.fromMap(const {'hdrTypes': 'hdr10'}).hdrDisplay,
+        isFalse,
+      );
+      expect(DeviceCaps.fromMap(const {}).hdrTypes, isEmpty);
+      expect(const DeviceCaps().hdrDisplay, isFalse);
+      expect(const DeviceCaps.desktop().hdrDisplay, isFalse);
+      // Part of equality.
+      expect(const DeviceCaps(hdrTypes: ['hdr10']), isNot(const DeviceCaps()));
+      expect(
+        const DeviceCaps(hdrTypes: ['hdr10']),
+        DeviceCaps.fromMap(const {
+          'hdrTypes': ['hdr10'],
+        }),
+      );
     });
 
     test('tolerates missing keys and loose types', () {

@@ -14,6 +14,7 @@ import '../../core/log/ring_log.dart';
 import '../../core/net/redact.dart';
 import '../../epg/epg_progress.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../player/engine/engine_factory.dart' show VideoViewType;
 import '../../player/engine/player_engine.dart';
 import '../../sources/models.dart';
 import '../../theme/tokens.dart';
@@ -221,7 +222,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final large = isLargeLayout(context);
     final inTab = _inTab;
     final s = ref.watch(settingsProvider);
-    final detectedLite = ref.watch(deviceCapsProvider).lite;
+    final caps = ref.watch(deviceCapsProvider);
+    final detectedLite = caps.lite;
+    final detectedExoView = effectiveExoView(
+      caps,
+      const AppSettings(exoView: ExoViewType.auto),
+    );
     final platform = ref.watch(targetPlatformProvider);
     final android = platform == TargetPlatform.android;
     final source = ref.watch(activeSourceProvider);
@@ -346,12 +352,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           large: large,
           icon: Icons.layers_outlined,
           title: l10n.settingsExoViewType,
-          value: _exoViewLabel(l10n, s.exoView),
+          value: _exoViewLabel(l10n, s.exoView, detectedExoView),
           onSelect: () => _pick(
             l10n.settingsExoViewType,
             [
               for (final v in ExoViewType.values)
-                (value: v, label: _exoViewLabel(l10n, v)),
+                (value: v, label: _exoViewLabel(l10n, v, detectedExoView)),
             ],
             s.exoView,
             _settings.setExoView,
@@ -749,9 +755,19 @@ String _engineLabel(AppLocalizations l10n, EngineSetting v) => switch (v) {
   EngineSetting.mpv => l10n.engineMpv,
 };
 
-String _exoViewLabel(AppLocalizations l10n, ExoViewType v) => switch (v) {
+String _exoViewLabel(
+  AppLocalizations l10n,
+  ExoViewType v,
+  VideoViewType detected,
+) => switch (v) {
+  ExoViewType.auto => l10n.settingsExoViewAuto(_viewTypeLabel(l10n, detected)),
   ExoViewType.texture => l10n.viewTypeTexture,
   ExoViewType.platform => l10n.viewTypePlatform,
+};
+
+String _viewTypeLabel(AppLocalizations l10n, VideoViewType v) => switch (v) {
+  VideoViewType.textureView => l10n.viewTypeTexture,
+  VideoViewType.platformView => l10n.viewTypePlatform,
 };
 
 String _aspectLabel(AppLocalizations l10n, AspectMode v) => switch (v) {

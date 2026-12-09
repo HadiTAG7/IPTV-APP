@@ -154,12 +154,33 @@ final imageCacheBudgetProvider = Provider<void>(
   name: 'imageCacheBudgetProvider',
 );
 
-/// Options for new player engines, from Settings and Lite mode.
-final engineOptionsProvider = Provider<EngineOptions>(
-  (ref) => ref
-      .watch(settingsProvider)
-      .engineOptions(lite: ref.watch(liteModeProvider)),
-);
+/// Transient in-memory ExoPlayer video-output override while the viewer is
+/// trialing the other surface in the player. Never persisted until Keep.
+final videoOutputTrialOverrideProvider =
+    NotifierProvider<VideoOutputTrialOverride, ExoViewType?>(
+      VideoOutputTrialOverride.new,
+    );
+
+class VideoOutputTrialOverride extends Notifier<ExoViewType?> {
+  @override
+  ExoViewType? build() => null;
+
+  void set(ExoViewType? value) => state = value;
+}
+
+/// Options for new player engines, from Settings, Lite mode and the device
+/// (which resolves the automatic ExoPlayer view, see `effectiveExoView`).
+final engineOptionsProvider = Provider<EngineOptions>((ref) {
+  final settings = ref.watch(settingsProvider);
+  final trial = ref.watch(videoOutputTrialOverrideProvider);
+  final effective = trial == null
+      ? settings
+      : settings.copyWith(exoView: trial);
+  return effective.engineOptions(
+    lite: ref.watch(liteModeProvider),
+    caps: ref.watch(deviceCapsProvider),
+  );
+});
 
 // ---------------------------------------------------------------------------
 // Form factor.

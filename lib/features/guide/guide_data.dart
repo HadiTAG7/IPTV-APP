@@ -10,15 +10,18 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../sources/models.dart';
 
 /// Which channels the guide lists.
-enum GuideFilterKind { favorites, all, category }
+enum GuideFilterKind { favorites, list, all, category }
 
-/// The guide's channel filter: favourites, all channels or one category.
+/// The guide's channel filter: favourites, a user's channel list, all channels
+/// or one category.
 @immutable
 class GuideFilter {
-  const GuideFilter._(this.kind, [this.categoryKey]);
+  const GuideFilter._(this.kind, {this.categoryKey, this.listId});
 
   const GuideFilter.category(String key)
-    : this._(GuideFilterKind.category, key);
+    : this._(GuideFilterKind.category, categoryKey: key);
+
+  const GuideFilter.list(int id) : this._(GuideFilterKind.list, listId: id);
 
   static const favorites = GuideFilter._(GuideFilterKind.favorites);
   static const all = GuideFilter._(GuideFilterKind.all);
@@ -28,27 +31,38 @@ class GuideFilter {
   /// The category of [GuideFilterKind.category].
   final String? categoryKey;
 
-  /// Display name; [categories] gives category names.
-  String label(AppLocalizations l10n, List<CategoryRow> categories) =>
-      switch (kind) {
-        GuideFilterKind.favorites => l10n.liveFavorites,
-        GuideFilterKind.all => l10n.liveAllChannels,
-        GuideFilterKind.category =>
-          categories.where((c) => c.key == categoryKey).firstOrNull?.name ??
-              l10n.liveAllChannels,
-      };
+  /// The user channel list of [GuideFilterKind.list].
+  final int? listId;
+
+  /// Display name; [categories] and [lists] give category and list names.
+  String label(
+    AppLocalizations l10n,
+    List<CategoryRow> categories, {
+    List<ChannelListRow> lists = const [],
+  }) => switch (kind) {
+    GuideFilterKind.favorites => l10n.liveFavorites,
+    GuideFilterKind.list =>
+      lists.where((l) => l.id == listId).firstOrNull?.name ??
+          l10n.liveAllChannels,
+    GuideFilterKind.all => l10n.liveAllChannels,
+    GuideFilterKind.category =>
+      categories.where((c) => c.key == categoryKey).firstOrNull?.name ??
+          l10n.liveAllChannels,
+  };
 
   @override
   bool operator ==(Object other) =>
       other is GuideFilter &&
       other.kind == kind &&
-      other.categoryKey == categoryKey;
+      other.categoryKey == categoryKey &&
+      other.listId == listId;
 
   @override
-  int get hashCode => Object.hash(kind, categoryKey);
+  int get hashCode => Object.hash(kind, categoryKey, listId);
 
   @override
-  String toString() => 'GuideFilter(${kind.name}${categoryKey ?? ''})';
+  String toString() =>
+      'GuideFilter(${kind.name}${categoryKey ?? listId ?? ''})';
 }
 
 /// Loads `limit` channels from `offset`.
@@ -96,20 +110,25 @@ class GuideChannelPager extends ChangeNotifier {
     );
   }
 
-  /// The channels the guide shows for [filter]. [favoriteKeys] gives the
-  /// favourite order at each (re)load; unavailable favourites are skipped.
-  /// [window] gives the rows on screen.
+  /// The channels the guide shows for [filter]. [favoriteKeys] and [listKeys]
+  /// give the favourite / custom-list order at each (re)load; unavailable
+  /// channels are skipped. [window] gives the rows on screen.
   factory GuideChannelPager.forFilter(
     AppDatabase db,
     int sourceId,
     GuideFilter filter, {
     List<String> Function()? favoriteKeys,
+    List<String> Function()? listKeys,
     ({int first, int last})? Function()? window,
   }) {
     final catalog = db.catalogDao;
     return switch (filter.kind) {
       GuideFilterKind.favorites => GuideChannelPager.fixed(
         () => catalog.channelsByKeys(sourceId, favoriteKeys?.call() ?? []),
+        window: window,
+      ),
+      GuideFilterKind.list => GuideChannelPager.fixed(
+        () => catalog.channelsByKeys(sourceId, listKeys?.call() ?? []),
         window: window,
       ),
       GuideFilterKind.all => GuideChannelPager(

@@ -25,6 +25,7 @@ import '../../tv/key_repeat.dart';
 import '../../widgets/bidi_text.dart';
 import '../connection_budget.dart';
 import '../detach/detached_windows.dart';
+import '../engine/engine_factory.dart' show VideoViewType;
 import '../engine/player_engine.dart';
 import '../multiview/multiview_screen.dart';
 import '../multiview/multiview_tile.dart';
@@ -39,6 +40,11 @@ import 'player_overlays.dart';
 import 'player_route.dart';
 import 'player_session.dart';
 import 'seek_accumulator.dart';
+import 'sleep_timer.dart';
+import 'video_output_trial.dart';
+
+/// Playback speed multipliers offered for VOD items.
+const _kVodSpeeds = [0.75, 1.0, 1.25, 1.5, 2.0];
 
 /// Actions of the OSD and the Menu-key options list.
 enum PlayerAction {
@@ -53,9 +59,12 @@ enum PlayerAction {
   audio,
   subtitles,
   aspect,
+  speed,
   favorite,
   addToList,
   switchPlayer,
+  videoOutput,
+  sleepTimer,
   guide,
   stats,
 }
@@ -140,6 +149,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   final _retryNode = FocusNode(debugLabel: 'player:retry');
   final _resumeNode = FocusNode(debugLabel: 'player:resume');
   final _nextNode = FocusNode(debugLabel: 'player:next-episode');
+  final _sleepKeepNode = FocusNode(debugLabel: 'player:sleep-keep');
+  final _videoTrialNode = FocusNode(debugLabel: 'player:video-trial-keep');
+
+  late final SleepTimerController _sleepTimer;
+  late final VideoOutputTrialOverride _videoTrialOverride;
+  VideoOutputTrialTimer? _videoTrial;
+  ExoViewType? _videoTrialTarget;
+  String? _videoTrialViewLabel;
+  bool _videoTrialSwitching = false;
 
   bool _osdVisible = false;
 
@@ -164,6 +182,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   bool _failureShown = false;
   bool _resumeShown = false;
   bool _countdownShown = false;
+  bool _sleepActive = false;
+  bool _sleepWarningShown = false;
+  bool _videoTrialShown = false;
 
   ValueListenable<ZapView>? _zapPreview;
   FocusWatchdogState? _watchdog;
@@ -229,6 +250,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _seek = SeekAccumulator(
       onCommit: (target) => unawaited(_controller.seek(target)),
     )..addListener(_rebuild);
+    _sleepTimer = SleepTimerController(
+      onExpired: _onSleepExpired,
+      clock: _clock,
+    )..addListener(_onSleepChanged);
+    _videoTrialOverride = ref.read(videoOutputTrialOverrideProvider.notifier);
     _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
     HardwareKeyboard.instance.addHandler(_onAnyKey);
     _onlineSub = ref.read(playerOnlineProvider)?.listen(_controller.setOnline);
@@ -293,6 +319,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _controller.state.removeListener(_onPlaybackState);
     _playing.dispose();
     _seek.dispose();
+    _sleepTimer
+      ..removeListener(_onSleepChanged)
+      ..dispose();
+    final hadTrial = _videoTrial != null || _videoTrialTarget != null;
+    _dismissVideoTrial();
+    if (hadTrial) {
+      final override = _videoTrialOverride;
+      scheduleMicrotask(() => override.set(null));
+    }
     for (final node in [
       _rootNode,
       _osdFirstNode,
@@ -300,6 +335,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       _retryNode,
       _resumeNode,
       _nextNode,
+      _sleepKeepNode,
+      _videoTrialNode,
     ]) {
       node.dispose();
     }
@@ -439,6 +476,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     // The controller may already play for the next player screen.
     if (_exiting) return;
     _onPlaybackState();
+    // If Exo fell back to mpv during a video-output trial, cancel the trial so
+    // the viewer never confirms a broken Exo surface while seeing mpv.
+    if (_videoTrial != null && _controller.engineKind != EngineKind.exo) {
+      _dismissVideoTrial();
+      _videoTrialOverride.set(null);
+    }
     _syncCards();
     // A title that ended (without a next episode) shows its controls.
     if (!_session.isLive &&
@@ -465,8 +508,38 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     }
   }
 
+  void _onSleepChanged() {
+    if (_exiting || !mounted) return;
+    final active = _sleepTimer.active;
+    final confirming = _sleepTimer.confirming;
+    if (active == _sleepActive && confirming == _sleepWarningShown) return;
+    _sleepActive = active;
+    _syncCards();
+    _rebuild();
+  }
+
+  void _onSleepExpired() {
+    if (_exiting || !mounted) return;
+    final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
+    final stopped = _beginExit();
+    if (stopped == null) return;
+    unawaited(stopped);
+    if (route != null && route.isActive) {
+      navigator.popUntil((r) => identical(r, route));
+      if (route.isCurrent) {
+        navigator.pop();
+      } else {
+        navigator.removeRoute(route);
+      }
+    } else if (navigator.canPop()) {
+      navigator.pop();
+    }
+  }
+
   /// Moves focus onto cards that appear (failure, resume prompt, next
-  /// episode) and back to the player when they go.
+  /// episode, sleep warning, video-output trial) and back to the player when
+  /// they go.
   void _syncCards() {
     if (!mounted) return;
     final failed = _failed;
@@ -500,15 +573,40 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         _focusRoot();
       }
     }
+    final sleepWarning = _sleepTimer.confirming;
+    if (sleepWarning != _sleepWarningShown) {
+      _sleepWarningShown = sleepWarning;
+      if (sleepWarning) {
+        _closePanel();
+        _hideOsd();
+        _focusAfterBuild(_sleepKeepNode);
+      } else {
+        _focusRoot();
+      }
+    }
+    final videoTrial = _videoTrial != null;
+    if (videoTrial != _videoTrialShown) {
+      _videoTrialShown = videoTrial;
+      if (videoTrial) {
+        _closePanel();
+        _hideOsd();
+        _focusAfterBuild(_videoTrialNode);
+      } else {
+        _focusRoot();
+      }
+    }
   }
 
   bool get _isCurrentRoute => ModalRoute.of(context)?.isCurrent ?? true;
 
   /// The primary button of the card on screen (failure, resume prompt,
-  /// next-episode countdown), or null without a card.
+  /// next-episode countdown, sleep warning, video-output trial), or null
+  /// without a card.
   FocusNode? get _cardNode {
     if (_failed) return _retryNode;
     if (_session.resumeOffer != null) return _resumeNode;
+    if (_videoTrial != null) return _videoTrialNode;
+    if (_sleepTimer.confirming) return _sleepKeepNode;
     if (_session.countdown != null && _session.nextEpisode != null) {
       return _nextNode;
     }
@@ -541,7 +639,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   // OSD, banner, stats.
 
   bool get _cardShown =>
-      _failed || _session.resumeOffer != null || _session.countdown != null;
+      _failed ||
+      _session.resumeOffer != null ||
+      _session.countdown != null ||
+      _sleepTimer.confirming ||
+      _videoTrial != null;
 
   /// Shows the OSD; [moveFocus] false leaves focus on the player (the
   /// mouse showed it).
@@ -1010,6 +1112,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   void _handleBack() {
     if (_exiting) return;
+    if (_videoTrial != null) {
+      _videoTrial!.revert();
+      return;
+    }
+    if (_sleepTimer.confirming) {
+      _sleepTimer.cancel();
+      return;
+    }
     if (_session.cancelNumber()) return;
     if (_session.countdown != null) {
       _session.cancelNextEpisode();
@@ -1067,6 +1177,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _bannerTimer?.cancel();
     _panelTimer?.cancel();
     _seek.cancel();
+    _sleepTimer.cancel();
+    if (_videoTrial != null || _videoTrialTarget != null) {
+      _dismissVideoTrial();
+      _videoTrialOverride.set(null);
+    }
     unawaited(_onlineSub?.cancel());
     _onlineSub = null;
     _releaseOrientation();
@@ -1283,6 +1398,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         await _pickSubtitles();
       case PlayerAction.aspect:
         await _pickAspect();
+      case PlayerAction.speed:
+        await _pickSpeed();
       case PlayerAction.favorite:
         await _toggleFavorite();
       case PlayerAction.addToList:
@@ -1296,6 +1413,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         );
       case PlayerAction.switchPlayer:
         await _session.switchEngine();
+      case PlayerAction.videoOutput:
+        await _tryOtherVideoOutput();
+      case PlayerAction.sleepTimer:
+        await _pickSleepTimer();
       case PlayerAction.guide:
         _openGuide();
       case PlayerAction.stats:
@@ -1384,6 +1505,180 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     if (mode != null) await _session.setAspect(mode);
   }
 
+  Future<void> _pickSpeed() async {
+    final l10n = AppLocalizations.of(context);
+    final current = _controller.speed;
+    final picked = await _dialog(
+      () => showPlayerChoiceDialog<double>(
+        context,
+        title: l10n.playerSpeed,
+        choices: [
+          for (final s in _kVodSpeeds)
+            PlayerChoice(
+              value: s,
+              label: s == 1.0 ? l10n.playerSpeedNormal : '${s}x',
+              selected: (s - current).abs() < 0.01,
+            ),
+        ],
+      ),
+    );
+    if (picked != null) await _controller.setSpeed(picked);
+  }
+
+  Future<void> _pickSleepTimer() async {
+    final l10n = AppLocalizations.of(context);
+    final currentProg = _session.isLive ? _session.nowNext?.now : null;
+    final canEndOfProg =
+        currentProg != null && currentProg.stop.isAfter(_clock.now());
+    const offValue = 0;
+    const endOfProgValue = -1;
+    final picked = await _dialog(
+      () => showPlayerChoiceDialog<int>(
+        context,
+        title: l10n.playerSleepTimer,
+        choices: [
+          if (_sleepTimer.active)
+            PlayerChoice(
+              value: offValue,
+              label: l10n.playerSleepOff,
+              icon: Icons.timer_off_outlined,
+            ),
+          for (final m in kSleepTimerMinutes)
+            PlayerChoice(value: m, label: l10n.playerSleepMinutes(m)),
+          if (canEndOfProg)
+            PlayerChoice(
+              value: endOfProgValue,
+              label: l10n.playerSleepEndOfProgramme,
+              selected: _sleepTimer.active && _sleepTimer.isEndOfProgramme,
+            ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (picked == offValue) {
+      _sleepTimer.cancel();
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(l10n.playerSleepCancelled),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+    } else if (picked == endOfProgValue && currentProg != null) {
+      if (_sleepTimer.setEndOfProgramme(currentProg.stop)) {
+        messenger
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(l10n.playerSleepSetProgramme),
+              duration: const Duration(seconds: 2),
+            ),
+          );
+      }
+    } else if (picked > 0) {
+      _sleepTimer.setMinutes(picked);
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(l10n.playerSleepSet(picked)),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+    }
+  }
+
+  bool get _canSwitchVideoOutput =>
+      ref.read(targetPlatformProvider) == TargetPlatform.android &&
+      _controller.engineKind == EngineKind.exo;
+
+  Future<void> _tryOtherVideoOutput() async {
+    if (!_canSwitchVideoOutput || _exiting || _videoTrialSwitching) return;
+    _videoTrialSwitching = true;
+    try {
+      final l10n = AppLocalizations.of(context);
+      final caps = ref.read(deviceCapsProvider);
+      final settings = ref.read(settingsProvider);
+      final override = ref.read(videoOutputTrialOverrideProvider);
+      final effectiveSettings = override == null
+          ? settings
+          : settings.copyWith(exoView: override);
+      final currentView = effectiveExoView(caps, effectiveSettings);
+      final target = currentView == VideoViewType.textureView
+          ? ExoViewType.platform
+          : ExoViewType.texture;
+      final viewLabel = target == ExoViewType.platform
+          ? l10n.viewTypePlatform
+          : l10n.viewTypeTexture;
+
+      _dismissVideoTrial();
+      _videoTrialOverride.set(target);
+      await _controller.recreateEngine(kind: EngineKind.exo);
+      if (!mounted || _exiting || _controller.engineKind != EngineKind.exo) {
+        _videoTrialOverride.set(null);
+        return;
+      }
+
+      late final VideoOutputTrialTimer trial;
+      trial = VideoOutputTrialTimer(
+        onTimeout: () => unawaited(_revertVideoOutput(trial)),
+        onKeep: () => unawaited(_keepVideoOutput(trial)),
+        onRevert: () => unawaited(_revertVideoOutput(trial)),
+      );
+      _videoTrialTarget = target;
+      _videoTrialViewLabel = viewLabel;
+      _videoTrial = trial;
+      _syncCards();
+      _rebuild();
+    } finally {
+      _videoTrialSwitching = false;
+    }
+  }
+
+  Future<void> _keepVideoOutput(VideoOutputTrialTimer trial) async {
+    if (!identical(_videoTrial, trial)) return;
+    final target = _videoTrialTarget;
+    final label = _videoTrialViewLabel;
+    _dismissVideoTrial();
+    _syncCards();
+    _rebuild();
+    if (target != null) {
+      await ref.read(settingsProvider.notifier).setExoView(target);
+    }
+    _videoTrialOverride.set(null);
+    if (!mounted || label == null) return;
+    final l10n = AppLocalizations.of(context);
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(l10n.playerVideoOutputSwitched(label)),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
+  Future<void> _revertVideoOutput(VideoOutputTrialTimer trial) async {
+    if (!identical(_videoTrial, trial)) return;
+    _dismissVideoTrial();
+    _videoTrialOverride.set(null);
+    _syncCards();
+    _rebuild();
+    if (!mounted || _exiting) return;
+    if (_controller.engineKind == EngineKind.exo) {
+      await _controller.recreateEngine(kind: EngineKind.exo);
+    }
+  }
+
+  void _dismissVideoTrial() {
+    _videoTrial?.dispose();
+    _videoTrial = null;
+    _videoTrialTarget = null;
+    _videoTrialViewLabel = null;
+  }
+
   Future<void> _toggleFavorite() async {
     await _session.toggleFavorite();
     if (mounted) _showFavoriteSnack(added: _session.favorite);
@@ -1426,9 +1721,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     PlayerAction.audio,
     PlayerAction.subtitles,
     PlayerAction.aspect,
+    if (!_session.isLive) PlayerAction.speed,
     if (_session.isLive) PlayerAction.favorite,
     if (_session.isLive) PlayerAction.addToList,
     PlayerAction.switchPlayer,
+    if (_canSwitchVideoOutput) PlayerAction.videoOutput,
+    PlayerAction.sleepTimer,
     if (_session.isLive) PlayerAction.guide,
     PlayerAction.stats,
   ];
@@ -1440,10 +1738,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     PlayerAction.audio => l10n.playerAudio,
     PlayerAction.subtitles => l10n.playerSubtitles,
     PlayerAction.aspect => l10n.playerAspectRatio,
+    PlayerAction.speed =>
+      _controller.speed == 1.0 ? l10n.playerSpeed : '${_controller.speed}x',
     PlayerAction.favorite =>
       _session.favorite ? l10n.liveRemoveFavorite : l10n.liveAddFavorite,
     PlayerAction.addToList => l10n.liveAddToList,
     PlayerAction.switchPlayer => l10n.playerSwitchPlayer,
+    PlayerAction.videoOutput => l10n.playerVideoOutput,
+    PlayerAction.sleepTimer => l10n.playerSleepTimer,
     PlayerAction.guide => l10n.playerGuide,
     PlayerAction.stats => l10n.playerStats,
   };
@@ -1455,9 +1757,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     PlayerAction.audio => Icons.audiotrack_outlined,
     PlayerAction.subtitles => Icons.subtitles_outlined,
     PlayerAction.aspect => Icons.aspect_ratio,
+    PlayerAction.speed => Icons.speed,
     PlayerAction.favorite => _session.favorite ? Icons.star : Icons.star_border,
     PlayerAction.addToList => Icons.playlist_add,
     PlayerAction.switchPlayer => Icons.swap_horiz,
+    PlayerAction.videoOutput => Icons.tune,
+    PlayerAction.sleepTimer => Icons.bedtime_outlined,
     PlayerAction.guide => Icons.view_timeline_outlined,
     PlayerAction.stats => Icons.query_stats,
   };
@@ -1587,15 +1892,70 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                             child: PlayerStatsOverlay(
                               controller: _controller,
                               redactValue: _redact,
+                              hdrDisplay: () {
+                                final caps = ref.read(deviceCapsProvider);
+                                return caps.hdrDisplay
+                                    ? caps.hdrTypes.join(', ')
+                                    : null;
+                              }(),
                             ),
                           ),
                         ),
-                      if (s.isLive)
+                      if (s.isLive ||
+                          (_sleepTimer.active && !_sleepTimer.confirming))
                         Align(
                           alignment: AlignmentDirectional.topEnd,
                           child: Padding(
                             padding: belowTopBar,
-                            child: _numberBadge(),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                if (s.isLive) _numberBadge(),
+                                if (_sleepTimer.active &&
+                                    !_sleepTimer.confirming) ...[
+                                  if (s.isLive)
+                                    const SizedBox(height: Spacing.xs),
+                                  ListenableBuilder(
+                                    listenable: _sleepTimer,
+                                    builder: (context, _) => PlayerSleepBadge(
+                                      remaining:
+                                          _sleepTimer.remaining ??
+                                          Duration.zero,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      if (_videoTrial case final trial?
+                          when !failed && resume == null)
+                        Center(
+                          child: ListenableBuilder(
+                            listenable: trial,
+                            builder: (context, _) => PlayerVideoOutputTrialCard(
+                              viewLabel: _videoTrialViewLabel ?? '',
+                              secondsLeft: trial.secondsLeft,
+                              keepNode: _videoTrialNode,
+                              onKeep: trial.keep,
+                              onRevert: trial.revert,
+                            ),
+                          ),
+                        ),
+                      if (_sleepTimer.confirming &&
+                          !failed &&
+                          resume == null &&
+                          _videoTrial == null)
+                        Center(
+                          child: ListenableBuilder(
+                            listenable: _sleepTimer,
+                            builder: (context, _) => PlayerSleepWarningCard(
+                              seconds: _sleepTimer.warningSecondsLeft,
+                              keepNode: _sleepKeepNode,
+                              onKeepWatching: _sleepTimer.cancel,
+                              onStopNow: _exit,
+                            ),
                           ),
                         ),
                       if (countdown != null && next != null && !failed)
@@ -1834,6 +2194,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             width: width,
             active: switch (a) {
               PlayerAction.favorite => s.favorite,
+              PlayerAction.speed => _controller.speed != 1.0,
+              PlayerAction.sleepTimer => _sleepTimer.active,
               PlayerAction.stats => _statsVisible,
               _ => false,
             },

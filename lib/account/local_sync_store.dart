@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:math';
 
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 
 import '../app/settings.dart';
@@ -13,6 +14,32 @@ import '../sources/models.dart';
 import '../sources/source_repository.dart';
 import 'firebase_api.dart';
 import 'sync_model.dart';
+
+/// First-link comparison only. Keep case-sensitive paths, query credentials
+/// and non-default ports distinct. Stored addresses are always used as given.
+@visibleForTesting
+String normalizeSourceUrlForMatch(String url) {
+  final text = url.trim();
+  final uri = Uri.tryParse(text);
+  if (uri == null ||
+      !uri.hasAuthority ||
+      uri.host.isEmpty ||
+      (uri.scheme != 'http' && uri.scheme != 'https')) {
+    return url;
+  }
+
+  final path = uri
+      .normalizePath()
+      .path
+      .replaceAll(RegExp(r'/+'), '/')
+      .replaceFirst(RegExp(r'/$'), '');
+  // Uri.authority omits the original scheme's default port. Keep an
+  // explicit non-default :443 distinct from the ordinary HTTPS endpoint.
+  final scheme = uri.hasPort && uri.port == 443 ? 'http' : 'https';
+  final suffixAt = text.indexOf(RegExp(r'[?#]'));
+  final suffix = suffixAt < 0 ? '' : text.substring(suffixAt);
+  return '$scheme://${uri.authority}$path$suffix';
+}
 
 /// A playlist file as the account holds it, for a file of [size] bytes
 /// last modified at [modified].
@@ -390,14 +417,27 @@ class LocalSyncStore {
       var sid = _ids['source:${row.id}'];
       if (sid == null || !remote.containsKey('source:$sid')) {
         final config = (await db.sourcesDao.configFor(row.id))!;
+        Map<String, Object?>? exactMatch;
+        final normalizedMatches = <Map<String, Object?>>[];
         for (final r in open) {
-          if (r['kind'] == config.kind.name &&
-              r['username'] == config.username &&
-              await _sameSource(remote, r, config)) {
-            open.remove(r);
-            sid = _ids['source:${row.id}'] = r['source']! as String;
+          if (r['kind'] != config.kind.name ||
+              r['username'] != config.username) {
+            continue;
+          }
+          if (config.kind != SourceKind.m3uFile && r['url'] == config.url) {
+            exactMatch = r;
             break;
           }
+          if (await _sameSource(remote, r, config)) {
+            normalizedMatches.add(r);
+          }
+        }
+        final matched =
+            exactMatch ??
+            (normalizedMatches.length == 1 ? normalizedMatches.single : null);
+        if (matched != null) {
+          open.remove(matched);
+          sid = _ids['source:${row.id}'] = matched['source']! as String;
         }
       }
       sources[row.id] = sid;
@@ -573,7 +613,20 @@ class LocalSyncStore {
     Map<String, Object?> r,
     SourceConfig config,
   ) async {
-    if (config.kind != SourceKind.m3uFile) return r['url'] == config.url;
+    if (config.kind != SourceKind.m3uFile) {
+      // link already matched kind and the exact username, including null.
+      final url = r['url'];
+      if (url == config.url) return true;
+      if (url is! String) return false;
+      // An incomplete Xtream record has no account identity to corroborate
+      // an address change. Keep exact-address matching for that record.
+      if (config.kind == SourceKind.xtream &&
+          (config.username?.trim().isEmpty ?? true)) {
+        return false;
+      }
+      return normalizeSourceUrlForMatch(url) ==
+          normalizeSourceUrlForMatch(config.url);
+    }
     if (_files[config.url]?.hash == r['fileHash']) return true;
     final parts = _parts(remote, r);
     if (parts == null) return false;

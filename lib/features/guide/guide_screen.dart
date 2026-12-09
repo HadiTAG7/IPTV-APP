@@ -151,6 +151,7 @@ class _GuidePageState extends ConsumerState<_GuidePage> {
     final hasData = ref.watch(guideHasDataProvider(id));
     final favorites = ref.watch(guideFavoriteKeysProvider(id));
     final categories = ref.watch(guideCategoriesProvider(id));
+    final channelLists = ref.watch(guideChannelListsProvider(id));
     final picked = ref.watch(guideFilterProvider(id));
     final status = ref.watch(guideRefreshProvider(id));
     ref.listen<GuideRefreshStatus>(
@@ -160,7 +161,20 @@ class _GuidePageState extends ConsumerState<_GuidePage> {
 
     final favoriteKeys = favorites.value ?? const <String>[];
     final categoryRows = categories.value ?? const <CategoryRow>[];
-    final filter = effectiveGuideFilter(picked, favoriteKeys, categories.value);
+    final listRows = channelLists.value ?? const <ChannelListRow>[];
+    final filter = effectiveGuideFilter(
+      picked,
+      favoriteKeys,
+      categories.value,
+      lists: channelLists.value,
+    );
+    final selectedListId = filter.kind == GuideFilterKind.list
+        ? filter.listId
+        : null;
+    final listKeysAsync = selectedListId == null
+        ? null
+        : ref.watch(guideListKeysProvider((id, selectedListId)));
+    final listKeys = listKeysAsync?.value ?? const <String>[];
     if (picked == null && favorites.hasValue) {
       // Keep the default once known, so the list does not jump when a
       // favourite is added elsewhere.
@@ -175,6 +189,7 @@ class _GuidePageState extends ConsumerState<_GuidePage> {
       l10n,
       favoriteKeys: favoriteKeys,
       categories: categoryRows,
+      lists: listRows,
     );
 
     void refresh() =>
@@ -191,13 +206,20 @@ class _GuidePageState extends ConsumerState<_GuidePage> {
     }
 
     final Widget body;
-    if (hasData.hasError) {
+    if (hasData.hasError || (listKeysAsync?.hasError ?? false)) {
       _bodyChanged(const _BodyError());
       body = ErrorView(
         autofocusRetry: false,
-        onRetry: () => ref.invalidate(guideHasDataProvider(id)),
+        onRetry: () {
+          if (hasData.hasError) ref.invalidate(guideHasDataProvider(id));
+          if (selectedListId != null && (listKeysAsync?.hasError ?? false)) {
+            ref.invalidate(guideListKeysProvider((id, selectedListId)));
+          }
+        },
       );
-    } else if (!hasData.hasValue || !favorites.hasValue) {
+    } else if (!hasData.hasValue ||
+        !favorites.hasValue ||
+        (listKeysAsync != null && !listKeysAsync.hasValue)) {
       _bodyChanged(const _BodyLoading());
       // Focusable, so entering the page now lands in the body.
       body = const FocusTraversalOrder(
@@ -219,6 +241,7 @@ class _GuidePageState extends ConsumerState<_GuidePage> {
         sourceId: id,
         filter: filter,
         favoriteKeys: favoriteKeys,
+        listKeys: listKeys,
         catalogVersion: source.generation,
       );
     } else {
@@ -228,11 +251,12 @@ class _GuidePageState extends ConsumerState<_GuidePage> {
         sourceId: id,
         filter: filter,
         favoriteKeys: favoriteKeys,
+        listKeys: listKeys,
         catalogVersion: source.generation,
       );
     }
 
-    final filterLabel = filter.label(l10n, categoryRows);
+    final filterLabel = filter.label(l10n, categoryRows, lists: listRows);
     final Widget page;
     if (large) {
       page = MediaQuery.withClampedTextScaling(
