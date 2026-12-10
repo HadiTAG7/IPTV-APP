@@ -152,4 +152,76 @@ void main() {
     ], limit: 1);
     expect(found, hasLength(1));
   });
+
+  test(
+    'event channels confirm the match; beIN as providers write it, the '
+    "region's feeds first, once each; then other countries' channels",
+    () async {
+      final id = await db.sourcesDao.create(
+        const SourceConfig(
+          kind: SourceKind.m3uUrl,
+          url: 'http://127.0.0.1:9/fourth.m3u',
+          name: 'Fourth',
+        ),
+      );
+      await db.sourcesDao.markSynced(id, guideNow);
+      final catalog = db.catalogDao;
+      final gen = await catalog.beginGeneration(id);
+      await catalog.upsertCategories(id, gen, const [
+        CategoryData(kind: ContentKind.live, key: 'all', name: 'All'),
+      ]);
+      ChannelData channel(String key, String name, int num) => ChannelData(
+        key: key,
+        name: name,
+        num: num,
+        url: 'http://127.0.0.1:9/live/$key.ts',
+        categoryKeys: const ['all'],
+      );
+      await catalog.upsertChannels(id, gen, [
+        channel('sg1', 'SG: HUB beIN SPORTS 1 RAW', 1),
+        channel('fr1', 'FR: BEIN SPORTS 1', 2),
+        channel('sep', '##### beIN SP⚽RTS #####', 3),
+        channel('sa1', 'SA: beIN SP⚽RTS 1 ᴴᴰ', 10),
+        channel('sa1raw', 'SA: beIN SP⚽RTS 1 ᴿᴬᵂ', 11),
+        channel('mena1', '8K: beIN SP⚽RTS 1 SD', 12),
+        channel('news', 'SA: beIN SP⚽RTS NEWS', 13),
+        channel(
+          'ev',
+          'US (ESPN+ 479) | ESPN+: Malaga vs. Barcelona (2026-12-12 12:00)',
+          20,
+        ),
+        channel('other', 'ESPN+: Malaga vs. Sevilla', 21),
+        channel('ml', 'ES: M+ LALIGA HD', 30),
+        channel('hyp', 'ES: LALIGA TV HYPERMOTION', 31),
+      ]);
+      await catalog.commitGeneration(id, gen);
+
+      final found = await db.fixtureChannels(
+        _fixture(
+          league: 740,
+          homeId: '99',
+          home: 'Málaga',
+          awayId: '83',
+          away: 'Barcelona',
+        ),
+      );
+      expect(_keys(found), [
+        'confirmed:$id:ev',
+        'broadcaster:$id:sa1',
+        'broadcaster:$id:sg1',
+        'broadcaster:$id:fr1',
+        'international:$id:ml',
+      ]);
+    },
+  );
+
+  test('region of a channel by its name prefix', () {
+    expect(fixtureRegionRank('sa: bein sports 1'), 0);
+    expect(fixtureRegionRank('ar | bein sports'), 0);
+    expect(fixtureRegionRank('8k: bein sports 1'), 1);
+    expect(fixtureRegionRank('bein sports 1'), 1);
+    expect(fixtureRegionRank('fr: bein sports 1'), 2);
+    expect(fixtureChannelBase('sa: bein sp⚽rts 1 ᴿᴬᵂ'), 'bein sports 1');
+    expect(fixtureChannelBase('8k: bein sp⚽rts 1 sd'), 'bein sports 1');
+  });
 }

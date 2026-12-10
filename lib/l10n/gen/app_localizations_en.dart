@@ -2393,14 +2393,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fixturesChannelsSearching => 'Finding channels…';
 
   @override
-  String get fixturesChannelsConfirmed => 'Showing this match (TV guide)';
+  String get fixturesChannelsConfirmed =>
+      'Showing this match (TV guide or channel name)';
 
   @override
   String get fixturesChannelsLikely => 'May show it (one team in the TV guide)';
 
   @override
+  String get fixturesChannelsInternational =>
+      'Carries the competition in other countries (not confirmed)';
+
+  @override
   String get fixturesChannelsBroadcaster =>
-      'Usual broadcaster of the competition (not confirmed)';
+      'Usual broadcaster in the region (not confirmed until the TV guide lists the match)';
 
   @override
   String get fixturesChannelsNone =>

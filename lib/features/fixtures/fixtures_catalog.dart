@@ -15,6 +15,7 @@ class FixtureCompetition {
     required this.rank,
     this.featured = true,
     this.broadcasters = const [],
+    this.international = const [],
   });
 
   /// The feed's league id.
@@ -33,6 +34,10 @@ class FixtureCompetition {
   /// hint: the page says the channels found this way are not confirmed.
   final List<FixtureBroadcaster> broadcasters;
 
+  /// Channels that carry it elsewhere (Spain, the UK, Africa...): listed
+  /// after the regional ones, also not confirmed.
+  final List<FixtureBroadcaster> international;
+
   String name(bool arabic) => arabic ? ar : en;
 }
 
@@ -41,17 +46,25 @@ class FixtureCompetition {
 /// A channel belongs to it when its folded name contains every word of one
 /// of [patterns] (e.g. `bein` and `sport`).
 class FixtureBroadcaster {
-  const FixtureBroadcaster(this.id, this.patterns);
+  const FixtureBroadcaster(this.id, this.patterns, {this.exclude = const []});
 
   final String id;
   final List<List<String>> patterns;
+
+  /// Words that rule a channel out (`hypermotion`: LaLiga's second
+  /// division channel).
+  final List<String> exclude;
 }
 
-const kBroadcasterBein = FixtureBroadcaster('bein', [
-  ['bein', 'sport'],
-  ['بي ان', 'سبورت'],
-  ['بين', 'سبورت'],
-]);
+const kBroadcasterBein = FixtureBroadcaster(
+  'bein',
+  [
+    ['bein', 'sport'],
+    ['بي ان', 'سبورت'],
+    ['بين', 'سبورت'],
+  ],
+  exclude: ['news', 'haber'],
+);
 const kBroadcasterSsc = FixtureBroadcaster('ssc', [
   ['ssc'],
 ]);
@@ -66,6 +79,74 @@ const kBroadcasterAdSports = FixtureBroadcaster('ad', [
   ['ابو ظبي', 'رياض'],
 ]);
 
+// Elsewhere: the league's own channels and the main rights holders.
+const _intlLaliga = [
+  FixtureBroadcaster(
+    'laliga',
+    [
+      ['laliga'],
+      ['la liga'],
+    ],
+    exclude: ['hypermotion', 'smartbank', 'campeones', 'replay', 'highlight'],
+  ),
+  FixtureBroadcaster(
+    'premier-sports',
+    [
+      ['premier sport'],
+    ],
+    exclude: ['rugby'],
+  ),
+  FixtureBroadcaster('supersport-laliga', [
+    ['supersport', 'liga'],
+  ]),
+];
+const _intlPremierLeague = [
+  FixtureBroadcaster('sky-pl', [
+    ['sky sport', 'premier league'],
+    ['sky sport', 'main event'],
+  ]),
+  FixtureBroadcaster(
+    'tnt-sports',
+    [
+      ['tnt sport'],
+    ],
+    exclude: ['cl', 'chile', 'argentina', 'mexico'],
+  ),
+  FixtureBroadcaster('supersport-pl', [
+    ['supersport', 'premier'],
+    ['supersport pl'],
+  ]),
+];
+const _intlChampionsLeague = [
+  FixtureBroadcaster(
+    'tnt-sports',
+    [
+      ['tnt sport'],
+    ],
+    exclude: ['cl', 'chile', 'argentina', 'mexico'],
+  ),
+  FixtureBroadcaster('movistar-champions', [
+    ['liga de campeones'],
+    ['m+', 'champions'],
+  ]),
+  FixtureBroadcaster('canal-plus-foot', [
+    ['canal+ foot'],
+  ]),
+];
+const _intlSerieA = [
+  FixtureBroadcaster('dazn-it', [
+    ['dazn', 'it'],
+  ]),
+  FixtureBroadcaster('sky-calcio', [
+    ['sky sport', 'calcio'],
+  ]),
+];
+const _intlBundesliga = [
+  FixtureBroadcaster('sky-bundesliga', [
+    ['sky sport', 'bundesliga'],
+  ]),
+];
+
 const _bein = [kBroadcasterBein];
 const _saudi = [kBroadcasterThmanyah, kBroadcasterSsc];
 const _afc = [kBroadcasterSsc, kBroadcasterBein, kBroadcasterAdSports];
@@ -78,6 +159,7 @@ const kFixtureCompetitions = <int, FixtureCompetition>{
     ar: 'دوري أبطال أوروبا',
     rank: 0,
     broadcasters: _bein,
+    international: _intlChampionsLeague,
   ),
   21231: FixtureCompetition(
     id: 21231,
@@ -92,6 +174,7 @@ const kFixtureCompetitions = <int, FixtureCompetition>{
     ar: 'الدوري الإنجليزي',
     rank: 2,
     broadcasters: _bein,
+    international: _intlPremierLeague,
   ),
   740: FixtureCompetition(
     id: 740,
@@ -99,6 +182,7 @@ const kFixtureCompetitions = <int, FixtureCompetition>{
     ar: 'الدوري الإسباني',
     rank: 3,
     broadcasters: _bein,
+    international: _intlLaliga,
   ),
   3902: FixtureCompetition(
     id: 3902,
@@ -113,6 +197,7 @@ const kFixtureCompetitions = <int, FixtureCompetition>{
     ar: 'الدوري الإيطالي',
     rank: 5,
     broadcasters: _bein,
+    international: _intlSerieA,
   ),
   720: FixtureCompetition(
     id: 720,
@@ -120,6 +205,7 @@ const kFixtureCompetitions = <int, FixtureCompetition>{
     ar: 'الدوري الألماني',
     rank: 6,
     broadcasters: _bein,
+    international: _intlBundesliga,
   ),
   710: FixtureCompetition(
     id: 710,

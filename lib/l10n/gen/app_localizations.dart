@@ -4013,7 +4013,7 @@ abstract class AppLocalizations {
   /// No description provided for @fixturesChannelsConfirmed.
   ///
   /// In en, this message translates to:
-  /// **'Showing this match (TV guide)'**
+  /// **'Showing this match (TV guide or channel name)'**
   String get fixturesChannelsConfirmed;
 
   /// No description provided for @fixturesChannelsLikely.
@@ -4022,10 +4022,16 @@ abstract class AppLocalizations {
   /// **'May show it (one team in the TV guide)'**
   String get fixturesChannelsLikely;
 
+  /// No description provided for @fixturesChannelsInternational.
+  ///
+  /// In en, this message translates to:
+  /// **'Carries the competition in other countries (not confirmed)'**
+  String get fixturesChannelsInternational;
+
   /// No description provided for @fixturesChannelsBroadcaster.
   ///
   /// In en, this message translates to:
-  /// **'Usual broadcaster of the competition (not confirmed)'**
+  /// **'Usual broadcaster in the region (not confirmed until the TV guide lists the match)'**
   String get fixturesChannelsBroadcaster;
 
   /// No description provided for @fixturesChannelsNone.

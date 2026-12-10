@@ -2439,14 +2439,20 @@ class AppLocalizationsAr extends AppLocalizations {
   String get fixturesChannelsSearching => 'جارٍ البحث عن القنوات…';
 
   @override
-  String get fixturesChannelsConfirmed => 'تعرض المباراة (حسب دليل البرامج)';
+  String get fixturesChannelsConfirmed =>
+      'تعرض المباراة (حسب دليل البرامج أو اسم القناة)';
 
   @override
   String get fixturesChannelsLikely =>
       'قد تعرضها (ذُكر أحد الفريقين في الدليل)';
 
   @override
-  String get fixturesChannelsBroadcaster => 'الناقل المعتاد للبطولة (غير مؤكد)';
+  String get fixturesChannelsInternational =>
+      'تنقل البطولة في دول أخرى (غير مؤكد)';
+
+  @override
+  String get fixturesChannelsBroadcaster =>
+      'الناقل المعتاد في المنطقة (غير مؤكد حتى يذكر دليل البرامج المباراة)';
 
   @override
   String get fixturesChannelsNone =>

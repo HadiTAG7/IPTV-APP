@@ -732,9 +732,13 @@ class _FixtureChannelsDialogState
                   FixtureChannelKind.likely => l10n.fixturesChannelsLikely,
                   FixtureChannelKind.broadcaster =>
                     l10n.fixturesChannelsBroadcaster,
+                  FixtureChannelKind.international =>
+                    l10n.fixturesChannelsInternational,
                 },
                 style: theme.labelMedium?.copyWith(
-                  color: c.kind == FixtureChannelKind.broadcaster
+                  color:
+                      c.kind == FixtureChannelKind.broadcaster ||
+                          c.kind == FixtureChannelKind.international
                       ? AppColors.textSecondary
                       : AppColors.accent,
                 ),
